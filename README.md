@@ -1,0 +1,201 @@
+# Fantasy football weekly report
+
+Builds a weekly report for an ESPN fantasy football league: who has been lucky
+or unlucky with their schedule, where each team could have finished with a
+different schedule, who scores the most, where each team is strong or weak by
+position, and which free agents would help each team. Everything runs from a
+local web page with buttons, or from the command line.
+
+![Example report](docs/example-report.png)
+
+## The control page
+
+Double-click `start.bat` (Windows), run `./start.sh` from Git Bash or another
+bash terminal, or run:
+
+```
+python -m fantasy_report app
+```
+
+It opens http://127.0.0.1:8765 in Firefox (or Chrome if Firefox isn't
+installed, else your default browser). Keep the console window open while you
+use it; close it to stop. The page is only reachable from your own computer.
+
+| Tab | What it does |
+|---|---|
+| **Run** | Buttons for every task: the weekly report, waiver suggestions, and the older raw-data scripts. Shows each task's progress as it runs. |
+| **Reports** | Everything in `out/`: the report images, tables (click a column to sort) and text summaries. |
+| **Suggestions** | The three suggested trades, then waiver pickups as one card per team, with a team filter. |
+
+Options: `--port 8800` to use another port, `--no-browser` to not open a tab.
+
+## What it measures
+
+- **All-play record**: each week, every team's score is compared with every
+  other team's, not just its opponent's. It shows how a team would do with an
+  average schedule.
+- **Schedule luck**: actual wins minus the wins the all-play record predicts.
+  +2.0 means two more wins than the team's scoring has earned. The chart lists
+  teams from luckiest to unluckiest.
+- **Points per game**: each team's average, compared with the league average.
+- **Strength by position**: average points per week from the starters at each
+  position, compared with the league average. Each team is guaranteed its
+  dedicated slots (QB, 2 RB, 2 WR, TE); the **FLEX is the worst of the extra
+  players**, whatever slot the manager put them in. A team that starts three WR
+  has its two best WR counted as WR and its lowest-scoring WR counted as FLEX.
+- **Schedule randomizer**: keeps every team's weekly scores and changes only
+  who played whom. For each team:
+  - **Best / worst possible**: the highest and lowest standings position any
+    schedule could give. These are proven limits: a counting check on the
+    scores shows nothing better (or worse) exists. If the check can't prove it,
+    the result is marked `?` and is the best found by search.
+  - **Actual spot or better**: the share of random schedules where the team
+    finishes at its real position or higher. Low means the real schedule was
+    kind; high means it was harsh.
+  - **Playoff odds** and the full spread of finishing positions.
+  - **How likely the standings are**: a log-likelihood (the sum over teams of
+    the log of how often random schedules gave each team its actual spot) and a
+    p-value (the share of random schedules whose standings are as unlikely or
+    more). A low p means the real schedule shuffled the standings unusually.
+
+  A possible schedule is the league's real schedule with the teams shuffled
+  into its slots, so it keeps the same structure: who plays whom how often,
+  rematches and byes. Standings use wins, then total points scored (this
+  league's tiebreaker).
+- **Schedule swap**: a grid of each team's record had it played another team's
+  schedule, keeping its own scores. When the other team's opponent was the team
+  itself, it plays the other team instead. The diagonal is the actual record.
+- **Strength of schedule**: points opponents scored against each team per game,
+  next to those opponents' season averages. The gap shows whether a team faced
+  strong teams, or ordinary teams on their best weeks.
+- **Consistency**: every weekly score per team, sorted by spread (the standard
+  deviation of weekly scores), with average, low and high.
+- **Lineup calls (points left on the bench)**: each week, the best lineup the
+  team could have started from its whole roster (IR excluded), knowing what
+  everyone scored, minus what the manager actually started. Also shown:
+  efficiency (points started as a share of the best possible), perfect weeks,
+  and wins cost (games lost that the best lineup would have won).
+- **Starters hurt in game**: shown next to the lineup calls. ESPN's fantasy
+  data only has each player's current injury status, so this comes from the NFL
+  play-by-play, which logs "X was injured during the play" and, if the player
+  returns, "X has returned to the game". "Out" means no return was logged.
+  Starters are matched by NFL team and play-by-play name (e.g. "D.Achane").
+  Finished games are cached in `out/.cache/nfl/`, so only new games are read.
+  If the NFL site can't be reached, the report skips this column.
+
+  On the lineups chart, each bar has two parts. The light band, "starters
+  hurt mid-game", is the points lost to injured starters, each compared with
+  a replacement. If a bench player could have filled the spot (same position
+  or a shared flex; IR and bye-week players don't count), the replacement is
+  from the bench: the players the best lineup brings in (if several could, their
+  average: bench players with 10 and 20 count as 15). If the best lineup kept
+  the injured starter, no bench player would have added points, so nothing is
+  lost. Only when the bench had nobody who fits is the
+  replacement the top scorer at the position who wasn't on any fantasy roster
+  that week. A QB hurt on the first
+  play with 2 points, no backup QB on the bench, and a best free-agent QB with
+  20 makes an 18-point band. Because free agents count, the band can be bigger
+  than the points left on the bench. The dark part, "start/sit choices", is the
+  points left on the bench less the part injured starters account for. Free
+  agents' weekly scores come from ESPN's player list, one request per week and
+  position with an injured starter.
+- **Waiver suggestions**: for each team, every free agent is tried on the
+  roster and the team's best lineup rebuilt. A pickup is listed when it adds
+  points this week (ESPN projections) or on season pace (points per game). The
+  suggested drop is the bench player outside both best lineups with the lowest
+  ESPN ownership. At most two suggestions per position per team.
+- **Suggested trades**: the three best trades in the league, with no team in
+  more than one. A player's value is the average of ESPN's rest-of-season
+  projection and his points per game so far. A trade is shown only if:
+  - both teams' best lineups gain at least 1 point per game;
+  - it's fair: each side gives up about as much value over the best free agent
+    at each position as it gets (within 15%);
+  - every player has played 3+ games, isn't on IR or ruled out, and isn't a
+    kicker or D/ST;
+  - it's one-for-one or two-for-one. The team getting one player back isn't
+    credited for filling the spot it frees.
+
+Only finished regular-season weeks are counted.
+
+## Setup
+
+Needs Python 3.11 or newer.
+
+```
+pip install -r requirements.txt
+cp league.example.toml league.toml     # then put your league ID in it
+```
+
+**Private leagues** also need two login cookies from espn.com, `espn_s2` and
+`SWID`. In your browser, log in to ESPN, open developer tools, go to
+Application (Chrome) or Storage (Firefox), then Cookies, and copy both values
+into `ids.txt`:
+
+```
+espn_s2:"AEB..."
+SWID:"{ABCD-1234-...}"
+```
+
+Or set the `ESPN_S2` and `ESPN_SWID` environment variables. These cookies are
+your ESPN login: don't share them. `ids.txt` is listed in `.gitignore`.
+
+## Command line
+
+Everything the page does, you can also type. Run these from this folder.
+
+```
+python -m fantasy_report                      # weekly report, through the last finished week
+python -m fantasy_report --week 6             # through week 6
+python -m fantasy_report --skip-positions     # faster: skips strength by position and lineup calls
+python -m fantasy_report --simulations 50000  # more random schedules (0 skips the randomizer)
+python -m fantasy_report suggestions          # three trade ideas and waiver pickups for every team
+python -m fantasy_report app                  # the control page
+```
+
+The weekly report goes to `out/report-week<N>/`:
+
+| File | Contents |
+|---|---|
+| `report.png` | the image to share: luck, points per game, strength by position |
+| `schedules.png` | the schedule randomizer chart |
+| `swap.png` | the schedule swap grid |
+| `strength.png` | strength of schedule |
+| `consistency.png` | every weekly score, steadiest team first |
+| `lineups.png` | lineup calls: points left on the bench |
+| `luck.csv` | all-play and actual records, luck, points per game |
+| `positions.csv` | average, difference from league average, and rank at each position |
+| `schedules.csv` | actual, best and worst position, odds, and the share finishing in each spot |
+| `swap.csv`, `strength.csv`, `consistency.csv`, `lineups.csv` | the numbers behind each chart |
+| `summary.txt` | the tables as plain text |
+
+Each image covers one topic, so it can be shared on its own.
+
+Suggestions go to `out/suggestions-week<N>/` (`suggestions.json`, `.csv`,
+`summary.txt`), where N is the upcoming NFL week. The trades are in
+`suggestions.json` and `summary.txt`.
+
+The older scripts (`fetch_league.py`, `fetch_overview.py`, `fetch_weekly.py`,
+`digest.py`) still work on their own and have buttons under **Raw data**. They
+have the league ID written into them rather than reading `league.toml`.
+
+Nothing here changes the league: no lineup, waiver or trade calls.
+
+## Code layout
+
+| File | Job |
+|---|---|
+| `fantasy_report/config.py` | reads `league.toml` and the login cookies |
+| `fantasy_report/espn.py` | fetches from ESPN and turns the JSON into small data types |
+| `fantasy_report/stats.py` | records, luck, points by position (including the flex rule), schedule swap, strength of schedule, consistency |
+| `fantasy_report/schedules.py` | the schedule randomizer |
+| `fantasy_report/lineups.py` | lineup calls (points left on the bench) and starters hurt in game |
+| `fantasy_report/nfl.py` | in-game injuries from ESPN's NFL play-by-play |
+| `fantasy_report/suggestions.py` | waiver suggestions and the best-lineup builder |
+| `fantasy_report/trades.py` | suggested trades |
+| `fantasy_report/charts.py` | the report images |
+| `fantasy_report/output.py` | CSV, JSON and text files |
+| `fantasy_report/app.py` + `web/index.html` | the control page (standard library only) |
+| `fantasy_report/__main__.py` | command-line entry point |
+
+`stats.py`, `schedules.py`, `lineups.py`, `suggestions.py` and `trades.py` do no network or file work, so
+they're easy to test. Run the tests with `python -m unittest`.

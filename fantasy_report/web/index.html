@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fantasy Report</title>
+<style>
+:root {
+  --bg: #f6f5f1; --surface: #fcfcfb; --surface-2: #f0efec; --line: #e1e0d9;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --accent: #2a78d6; --accent-ink: #ffffff; --accent-soft: #e3eefb;
+  --up: #2a78d6; --down: #d63c3b; --warn: #b26a00;
+  --radius: 10px; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.04);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121211; --surface: #1b1b1a; --surface-2: #252523; --line: #33332f;
+    --ink: #f2f1ed; --ink-2: #bdbbb4; --muted: #8d8b84;
+    --accent: #5b9cec; --accent-ink: #0b0b0b; --accent-soft: #1d2c40;
+    --up: #6aa7f0; --down: #f07170; --warn: #e0a040;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121211; --surface: #1b1b1a; --surface-2: #252523; --line: #33332f;
+  --ink: #f2f1ed; --ink-2: #bdbbb4; --muted: #8d8b84;
+  --accent: #5b9cec; --accent-ink: #0b0b0b; --accent-soft: #1d2c40;
+  --up: #6aa7f0; --down: #f07170; --warn: #e0a040;
+  --shadow: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; }
+a { color: var(--accent); }
+header { background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1200px; margin: 0 auto; padding: 14px 16px 0; }
+.title-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+.sub { color: var(--ink-2); font-size: 14px; }
+nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; }
+nav a { padding: 9px 14px; text-decoration: none; color: var(--ink-2); border-bottom: 2px solid transparent;
+  font-weight: 500; white-space: nowrap; }
+nav a.on { color: var(--ink); border-bottom-color: var(--accent); }
+main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 60px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px; box-shadow: var(--shadow); min-width: 0; }
+.card h2 { font-size: 17px; margin: 0 0 4px; }
+.card p.desc { color: var(--ink-2); margin: 0 0 14px; font-size: 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; color: var(--ink-2); }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > .field { flex: 1 1 120px; }
+input[type=number], input[type=text], select { font: inherit; font-size: 14px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; width: 100%; }
+label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin-bottom: 12px; }
+button { font: inherit; font-weight: 600; font-size: 14px; border-radius: 8px; padding: 9px 16px; cursor: pointer;
+  border: 1px solid transparent; background: var(--accent); color: var(--accent-ink); }
+button.secondary { background: var(--surface-2); color: var(--ink); border-color: var(--line); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.tools button { flex: 1 1 140px; }
+.job { margin-top: 16px; }
+.job-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.pill { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: var(--surface-2); color: var(--ink-2); }
+.pill.running { background: var(--accent-soft); color: var(--accent); }
+.pill.done { background: var(--accent-soft); color: var(--up); }
+.pill.failed, .pill.stopped { background: color-mix(in srgb, var(--down) 15%, transparent); color: var(--down); }
+pre.log, pre.text { font: 12.5px/1.5 var(--mono); background: var(--surface-2); border-radius: 8px; padding: 12px;
+  overflow: auto; max-height: 340px; margin: 0; white-space: pre; }
+pre.text { max-height: none; }
+.empty { color: var(--muted); font-size: 14px; }
+.error { color: var(--down); font-size: 14px; }
+.reports { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
+.list { padding: 8px; }
+.list h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 12px 8px 4px; }
+.list a { display: block; padding: 7px 10px; border-radius: 7px; text-decoration: none; color: var(--ink); font-size: 14px; }
+.list a small { display: block; color: var(--muted); font-size: 12px; }
+.list a.on { background: var(--accent-soft); }
+.list a:hover:not(.on) { background: var(--surface-2); }
+.viewer h2 { font-size: 20px; margin: 0 0 2px; }
+.viewer section { margin-top: 22px; }
+.viewer h3 { font-size: 15px; margin: 0 0 8px; display: flex; justify-content: space-between; gap: 8px; }
+.viewer h3 a { font-weight: 400; font-size: 13px; }
+.viewer img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fcfcfb; display: block; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; font-size: 13px; width: 100%; }
+th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { background: var(--surface-2); font-weight: 600; color: var(--ink-2); position: sticky; top: 0; cursor: pointer; user-select: none; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+.pos { color: var(--up); } .neg { color: var(--down); }
+.files { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.files a { background: var(--surface-2); padding: 3px 9px; border-radius: 6px; text-decoration: none; color: var(--ink-2); }
+.toolbar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 16px; }
+.toolbar .field { margin: 0; min-width: 180px; }
+.team-card h2 { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.team-card h2 small { font-weight: 400; color: var(--muted); font-size: 13px; }
+.gain { font-weight: 600; }
+.note { color: var(--ink-2); font-size: 12.5px; }
+.badge { font-size: 11px; font-weight: 600; color: var(--warn); margin-left: 4px; }
+.hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+h2.section { font-size: 18px; margin: 0 0 4px; }
+.trades { margin-bottom: 28px; }
+.trade-title { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; margin-bottom: 12px; }
+.trade-num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 99px;
+  background: var(--accent-soft); color: var(--accent); font-size: 13px; }
+.swap { color: var(--muted); font-weight: 400; }
+.trade-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.trade-side { background: var(--surface-2); border-radius: 8px; padding: 12px; min-width: 0; }
+.trade-side h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); margin: 0 0 6px; }
+.players { list-style: none; margin: 0 0 8px; padding: 0; font-size: 14px; }
+.players li { padding: 2px 0; }
+.players .note { white-space: nowrap; }
+.trade-gain { font-size: 14px; margin-bottom: 2px; }
+@media (max-width: 760px) { .reports { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .trade-sides { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="title-row">
+      <h1 id="league-name">Fantasy Report</h1>
+      <span class="sub" id="league-sub">Loading league…</span>
+    </div>
+    <nav>
+      <a href="#run" data-tab="run">Run</a>
+      <a href="#reports" data-tab="reports">Reports</a>
+      <a href="#suggestions" data-tab="suggestions">Suggestions</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <!-- Run -->
+  <div id="tab-run" hidden>
+    <div class="grid">
+      <div class="card">
+        <h2>Weekly report</h2>
+        <p class="desc">Schedule luck, points per game, strength by position, the schedule randomizer, schedule swap grid, strength of schedule, consistency, and lineup calls (points left on the bench).</p>
+        <div class="row">
+          <div class="field">Through week<select id="r-week"><option value="latest">Latest finished</option></select></div>
+          <div class="field">Random schedules<input id="r-sims" type="number" min="0" max="200000" step="1000" value="10000"></div>
+        </div>
+        <label class="check"><input id="r-pos" type="checkbox" checked> Include strength by position and lineup calls (one request per week)</label>
+        <button data-run="report">Generate report</button>
+      </div>
+      <div class="card">
+        <h2>Suggestions</h2>
+        <p class="desc">The three best trades in the league (both sides must improve), and for every team the free agents that would most improve its best lineup.</p>
+        <label class="check"><input id="s-pos" type="checkbox" checked> Show each team's rank at the position</label>
+        <button data-run="suggestions">Find trades &amp; pickups</button>
+      </div>
+      <div class="card">
+        <h2>Raw data</h2>
+        <p class="desc">The original scripts: JSON snapshots and a text digest.</p>
+        <div class="buttons tools">
+          <button class="secondary" data-run="league_snapshot">League snapshot</button>
+          <button class="secondary" data-run="overview">Rosters &amp; free agents</button>
+          <button class="secondary" data-run="digest">Text digest</button>
+        </div>
+        <div class="field" style="margin-top:14px">Manager name (for "My team")<input id="m-name" type="text" placeholder="Your name (or set manager in league.toml)"></div>
+        <button class="secondary" data-run="my_team">My team this week</button>
+        <p class="hint">The digest reads the latest rosters &amp; free agents snapshot.</p>
+      </div>
+    </div>
+    <div class="card job" id="job" hidden>
+      <div class="job-head">
+        <strong id="job-title"></strong>
+        <span class="pill" id="job-status"></span>
+        <span class="sub" id="job-time"></span>
+        <span style="flex:1"></span>
+        <a id="job-open" href="#" hidden>Open result →</a>
+        <button class="secondary" id="job-stop" hidden>Stop</button>
+      </div>
+      <pre class="log" id="job-log"></pre>
+    </div>
+  </div>
+
+  <!-- Reports -->
+  <div id="tab-reports" hidden>
+    <div class="reports">
+      <div class="card list" id="out-list"><p class="empty">Loading…</p></div>
+      <div class="card viewer" id="viewer"><p class="empty">Pick something on the left.</p></div>
+    </div>
+  </div>
+
+  <!-- Suggestions -->
+  <div id="tab-suggestions" hidden>
+    <div class="toolbar">
+      <div class="field">Run<select id="sg-run"></select></div>
+      <div class="field">Team<select id="sg-team"><option value="">All teams</option></select></div>
+    </div>
+    <div id="sg-body"><p class="empty">Loading…</p></div>
+  </div>
+</main>
+
+<script>
+const TASK_NAMES = {
+  report: "Weekly report", suggestions: "Trades & pickups", league_snapshot: "League snapshot",
+  overview: "Rosters & free agents", digest: "Text digest", my_team: "My team this week",
+};
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+let outputs = [];
+let pollTimer = null;
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+const fileUrl = (...parts) => "/files/" + parts.map(encodeURIComponent).join("/");
+const ago = (t) => {
+  const s = Math.max(0, Date.now() / 1000 - t);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
+
+/* ---------- tabs ---------- */
+function route() {
+  const [tab, ...rest] = (location.hash.slice(1) || "run").split("/");
+  const name = decodeURIComponent(rest.join("/"));
+  for (const t of ["run", "reports", "suggestions"]) $(`#tab-${t}`).hidden = t !== tab;
+  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
+  if (tab === "reports") showReports(name);
+  if (tab === "suggestions") showSuggestions(name);
+}
+window.addEventListener("hashchange", route);
+
+/* ---------- league header ---------- */
+async function loadLeague() {
+  try {
+    const cfg = await api("/api/config");
+    $("#league-sub").textContent = `League ${cfg.league_id} · ${cfg.season} · loading from ESPN…`;
+    const lg = await api("/api/league");
+    $("#league-name").textContent = lg.name;
+    document.title = lg.name;
+    const weeks = lg.completed_weeks;
+    $("#league-sub").textContent = weeks.length
+      ? `${lg.season} season · ${lg.teams.length} teams · weeks 1–${weeks[weeks.length - 1]} finished`
+      : `${lg.season} season · no finished weeks yet`;
+    const sel = $("#r-week");
+    for (const w of [...weeks].reverse()) sel.insertAdjacentHTML("beforeend", `<option value="${w}">Week ${w}</option>`);
+  } catch (e) {
+    $("#league-sub").innerHTML = `<span class="error">Couldn't reach the league: ${esc(e.message)}</span>`;
+  }
+}
+
+/* ---------- running tasks ---------- */
+document.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", () => run(b.dataset.run)));
+$("#job-stop").addEventListener("click", () => api("/api/stop", {}).catch(() => {}));
+$("#m-name").value = store.get("manager") || "";
+
+async function run(task) {
+  const options = {};
+  if (task === "report") {
+    options.week = $("#r-week").value;
+    options.simulations = Number($("#r-sims").value || 0);
+    options.skip_positions = !$("#r-pos").checked;
+  } else if (task === "suggestions") {
+    options.skip_positions = !$("#s-pos").checked;
+  } else if (task === "my_team") {
+    options.manager = $("#m-name").value.trim();
+    store.set("manager", options.manager);
+  }
+  try {
+    renderJob(await api("/api/run", { task, options }));
+    poll();
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+function renderJob(job) {
+  const box = $("#job");
+  if (!job) { box.hidden = true; return; }
+  box.hidden = false;
+  $("#job-title").textContent = TASK_NAMES[job.task] || job.task;
+  const st = $("#job-status");
+  st.textContent = { running: "Running", done: "Finished", failed: "Failed", stopped: "Stopped" }[job.status];
+  st.className = "pill " + job.status;
+  const secs = Math.round((job.finished || Date.now() / 1000) - job.started);
+  $("#job-time").textContent = `${secs}s`;
+  const log = $("#job-log");
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+  log.textContent = job.log || "Starting…";
+  if (atBottom) log.scrollTop = log.scrollHeight;
+  $("#job-stop").hidden = job.status !== "running";
+  const open = $("#job-open");
+  open.hidden = !(job.status === "done" && job.output);
+  if (job.output) open.href = (job.task === "suggestions" ? "#suggestions/" : "#reports/") + encodeURIComponent(job.output);
+  document.querySelectorAll("[data-run]").forEach((b) => (b.disabled = job.status === "running"));
+}
+
+async function poll() {
+  clearTimeout(pollTimer);
+  try {
+    const job = await api("/api/job");
+    renderJob(job);
+    if (job && job.status === "running") { pollTimer = setTimeout(poll, 700); return; }
+    if (job) await refreshOutputs();
+  } catch { pollTimer = setTimeout(poll, 2000); }
+}
+
+/* ---------- reports ---------- */
+async function refreshOutputs() {
+  outputs = await api("/api/outputs");
+  const [tab, ...rest] = location.hash.slice(1).split("/");
+  if (tab === "reports") renderList(decodeURIComponent(rest.join("/")));
+  if (tab === "suggestions") showSuggestions(decodeURIComponent(rest.join("/")));
+}
+
+const GROUPS = [["report", "Weekly reports"], ["suggestions", "Suggestions"], ["digest", "Digests"], ["raw", "Raw data"], ["other", "Other"]];
+function renderList(selected) {
+  const list = $("#out-list");
+  if (!outputs.length) { list.innerHTML = `<p class="empty" style="padding:8px">Nothing yet. Run a task first.</p>`; return; }
+  list.innerHTML = GROUPS.map(([kind, title]) => {
+    const items = outputs.filter((o) => o.kind === kind);
+    if (!items.length) return "";
+    return `<h3>${title}</h3>` + items.map((o) =>
+      `<a href="#reports/${encodeURIComponent(o.name)}" class="${o.name === selected ? "on" : ""}">${esc(o.name)}<small>${ago(o.modified)}</small></a>`
+    ).join("");
+  }).join("");
+}
+
+async function showReports(name) {
+  if (!outputs.length) outputs = await api("/api/outputs").catch(() => []);
+  if (!name && outputs.length) {
+    const first = outputs.find((o) => o.kind === "report") || outputs[0];
+    location.replace("#reports/" + encodeURIComponent(first.name));
+    return;
+  }
+  renderList(name);
+  const item = outputs.find((o) => o.name === name);
+  const v = $("#viewer");
+  if (!item) { v.innerHTML = `<p class="empty">${outputs.length ? "Pick something on the left." : ""}</p>`; return; }
+  const base = item.folder ? [item.name] : [];
+  const files = item.files;
+  // Images first, in reading order; then text, tables and JSON.
+  const IMAGES = ["report", "schedules", "swap", "strength", "consistency", "lineups"];
+  const order = (f) => {
+    const ext = f.name.slice(f.name.lastIndexOf(".")), stem = f.name.slice(0, f.name.lastIndexOf("."));
+    const kind = [".png", ".txt", ".csv", ".json"].indexOf(ext);
+    const rank = IMAGES.indexOf(stem);
+    return kind * 100 + (rank < 0 ? 50 : rank);
+  };
+  let html = `<h2>${esc(item.name)}</h2><div class="sub">Updated ${ago(item.modified)}</div>
+    <div class="files" style="margin-top:10px">${files.map((f) => `<a href="${fileUrl(...base, f.name)}" target="_blank">${esc(f.name)}</a>`).join("")}</div>`;
+  if (item.kind === "suggestions") html += `<p style="margin-top:14px"><a href="#suggestions/${encodeURIComponent(item.name)}">View as cards →</a></p>`;
+  for (const f of [...files].sort((a, b) => order(a) - order(b))) {
+    const url = fileUrl(...base, f.name);
+    const ext = f.name.slice(f.name.lastIndexOf(".")).toLowerCase();
+    html += `<section data-file="${esc(f.name)}"><h3>${esc(f.name)} <a href="${url}" target="_blank">Open</a></h3>`;
+    if (ext === ".png" || ext === ".jpg") html += `<img src="${url}?t=${Math.round(item.modified)}" alt="${esc(f.name)}" loading="lazy">`;
+    else html += `<div class="loading empty">Loading…</div>`;
+    html += `</section>`;
+  }
+  v.innerHTML = html;
+  for (const sec of v.querySelectorAll("section")) {
+    const f = sec.dataset.file, ext = f.slice(f.lastIndexOf(".")).toLowerCase();
+    if (![".txt", ".csv", ".json"].includes(ext)) continue;
+    const slot = sec.querySelector(".loading");
+    const size = files.find((x) => x.name === f).size;
+    if (size > 400000) { slot.textContent = "Large file: use Open."; continue; }
+    fetch(fileUrl(...base, f)).then((r) => r.text()).then((text) => {
+      if (ext === ".csv") { slot.outerHTML = csvTable(text); wireSort(sec); }
+      else slot.outerHTML = `<pre class="text">${esc(ext === ".json" ? prettyJson(text) : text)}</pre>`;
+    });
+  }
+}
+function prettyJson(t) { try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return t; } }
+
+function parseCsv(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((c) => c !== ""));
+}
+const isNum = (s) => s !== "" && !isNaN(Number(s));
+function csvTable(text) {
+  const [head, ...body] = parseCsv(text);
+  if (!head) return `<p class="empty">Empty file.</p>`;
+  const numeric = head.map((_, j) => body.length && body.every((r) => r[j] === "" || isNum(r[j])));
+  const signed = head.map((h) => /^(?!faced).*(vs_league|diff|gain)/.test(h));
+  return `<div class="table-wrap"><table><thead><tr>${head.map((h, j) => `<th class="${numeric[j] ? "num" : ""}" data-col="${j}">${esc(h.replace(/_/g, " "))}</th>`).join("")}</tr></thead>
+    <tbody>${body.map((r) => `<tr>${r.map((c, j) => {
+      const cls = [numeric[j] ? "num" : "", signed[j] && isNum(c) ? (Number(c) > 0 ? "pos" : Number(c) < 0 ? "neg" : "") : ""].join(" ");
+      return `<td class="${cls}">${esc(c)}</td>`;
+    }).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function wireSort(root) {
+  root.querySelectorAll("th").forEach((th) => th.addEventListener("click", () => {
+    const tbody = th.closest("table").querySelector("tbody");
+    const j = Number(th.dataset.col), dir = th.dataset.dir === "asc" ? "desc" : "asc";
+    root.querySelectorAll("th").forEach((x) => delete x.dataset.dir);
+    th.dataset.dir = dir;
+    const rows = [...tbody.rows].sort((a, b) => {
+      const x = a.cells[j].textContent, y = b.cells[j].textContent;
+      const c = isNum(x) && isNum(y) ? Number(x) - Number(y) : x.localeCompare(y);
+      return dir === "asc" ? c : -c;
+    });
+    rows.forEach((r) => tbody.appendChild(r));
+  }));
+}
+
+/* ---------- suggestions ---------- */
+$("#sg-team").addEventListener("change", (e) => { store.set("sg-team", e.target.value); renderSuggestions(); });
+$("#sg-run").addEventListener("change", (e) => (location.hash = "#suggestions/" + encodeURIComponent(e.target.value)));
+let sgData = null;
+
+async function showSuggestions(name) {
+  if (!outputs.length) outputs = await api("/api/outputs").catch(() => []);
+  const runs = outputs.filter((o) => o.kind === "suggestions" && o.files.some((f) => f.name === "suggestions.json"));
+  const body = $("#sg-body");
+  if (!runs.length) { body.innerHTML = `<div class="card"><p class="empty">No suggestions yet. Use <a href="#run">Run → Find trades &amp; pickups</a>.</p></div>`; $("#sg-run").innerHTML = ""; return; }
+  const run = runs.find((r) => r.name === name) || runs[0];
+  $("#sg-run").innerHTML = runs.map((r) => `<option value="${esc(r.name)}" ${r === run ? "selected" : ""}>${esc(r.name)} (${ago(r.modified)})</option>`).join("");
+  try {
+    sgData = await (await fetch(fileUrl(run.name, "suggestions.json") + "?t=" + Math.round(run.modified))).json();
+  } catch { body.innerHTML = `<p class="error">Couldn't read suggestions.json.</p>`; return; }
+  const sel = $("#sg-team"), saved = store.get("sg-team") || "";
+  sel.innerHTML = `<option value="">All teams</option>` + sgData.teams.map((t) => `<option value="${esc(t.team)}">${esc(t.team)}</option>`).join("");
+  sel.value = sgData.teams.some((t) => t.team === saved) ? saved : "";
+  renderSuggestions();
+}
+
+function fmt(v, d = 1) { return v === null || v === undefined ? "–" : Number(v).toFixed(d); }
+function gain(v) { return `<span class="gain ${v > 0 ? "pos" : ""}">${v > 0 ? "+" : ""}${fmt(v)}</span>`; }
+function tradeSide(s) {
+  const players = (list) => list.map((p) => `<li><strong>${esc(p.name)}</strong> <span class="note">${esc(p.position)} · ${fmt(p.value)}/gm</span>${p.injury && p.injury !== "ACTIVE" ? `<span class="badge">${esc(p.injury)}</span>` : ""}</li>`).join("");
+  const moves = Object.entries(s.by_position).map(([pos, v]) => `${esc(pos)} ${v > 0 ? "+" : ""}${fmt(v)}`).join(", ");
+  const roster = s.drop ? `Drops ${esc(s.drop.name)} (${esc(s.drop.position)}) to make room` : s.open_spot ? "Frees a roster spot" : "";
+  return `<div class="trade-side">
+    <h3>${esc(s.team)} gets</h3>
+    <ul class="players">${players(s.gets)}</ul>
+    <div class="trade-gain">${gain(s.gain)} <span class="note">points per game to the best lineup</span></div>
+    ${moves ? `<div class="note">${moves}</div>` : ""}
+    ${roster ? `<div class="note">${roster}</div>` : ""}
+  </div>`;
+}
+
+function renderTrades() {
+  const trades = sgData.trades;
+  if (!trades) return "";  // a run from before trade ideas existed
+  const intro = `<p class="sub" style="margin:0 0 12px">Rest-of-season value: the average of ESPN's rest-of-season projection and points per game so far. Every trade improves both teams' best lineups and is fair on value over a waiver pickup.</p>`;
+  if (!trades.length) return `<section class="trades"><h2 class="section">Suggested trades</h2>${intro}<div class="card"><p class="empty">No trade passes every check this week.</p></div></section>`;
+  return `<section class="trades"><h2 class="section">Suggested trades</h2>${intro}
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(540px, 100%), 1fr))">` +
+    trades.map((t, k) => `<div class="card trade-card">
+      <div class="trade-title"><span class="trade-num">${k + 1}</span>${esc(t.sides[0].team)} <span class="swap" aria-label="trades with">⇄</span> ${esc(t.sides[1].team)}</div>
+      <div class="trade-sides">${tradeSide(t.sides[0])}${tradeSide(t.sides[1])}</div>
+    </div>`).join("") + `</div></section>`;
+}
+
+function renderSuggestions() {
+  const team = $("#sg-team").value;
+  const teams = sgData.teams.filter((t) => !team || t.team === team);
+  $("#sg-body").innerHTML = renderTrades() + `<h2 class="section">Waiver pickups</h2>
+    <p class="sub" style="margin:0 0 14px">Week ${sgData.week}. Gain = points added to the team's best lineup: this week's projection, and per game on season averages.</p>
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(760px, 100%), 1fr))">` +
+    teams.map((t) => `<div class="card team-card"><h2>${esc(t.team)} <small>${esc(t.team_name)}</small></h2>` +
+      (t.suggestions.length ? `<div class="table-wrap"><table><thead><tr>
+        <th>Add</th><th class="num" title="Projected points added to the best lineup this week">Week +</th><th class="num" title="Points per game added on season averages">Season +</th>
+        <th class="num" title="Projected points this week">Proj</th><th class="num" title="Points per game this season">Avg</th><th class="num">Owned</th><th>Drop</th></tr></thead><tbody>` +
+        t.suggestions.map((s) => `<tr>
+          <td><strong>${esc(s.add.name)}</strong> <span class="note">${esc(s.add.position)}</span>${s.add.injury && s.add.injury !== "ACTIVE" ? `<span class="badge">${esc(s.add.injury)}</span>` : ""}
+            ${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}</td>
+          <td class="num">${gain(s.week_gain)}</td><td class="num">${gain(s.season_gain)}</td>
+          <td class="num">${fmt(s.add.projected)}</td><td class="num">${fmt(s.add.average)}</td><td class="num">${fmt(s.add.percent_owned, 0)}%</td>
+          <td>${s.drop ? `${esc(s.drop.name)} <span class="note">${esc(s.drop.position)}</span>` : `<span class="note">open spot</span>`}</td></tr>`).join("") +
+        `</tbody></table></div>` : `<p class="empty">No free agent improves this lineup.</p>`) + `</div>`).join("") + `</div>`;
+}
+
+/* ---------- start ---------- */
+route();
+loadLeague();
+api("/api/outputs").then((o) => { outputs = o; route(); }).catch(() => {});
+poll();
+</script>
+</body>
+</html>

@@ -1,0 +1,383 @@
+"""Read-only access to ESPN's fantasy football API.
+
+Turns ESPN's raw JSON into the small data types in this module. Nothing here
+writes to the league (no lineup, waiver or trade calls).
+"""
+from __future__ import annotations
+
+import json
+import urllib.error
+import urllib.request
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from .config import Config
+
+API = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{league}"
+
+# ESPN lineup slot ids -> labels. Bench, IR and anything unknown are not starters.
+SLOT_LABELS = {
+    0: "QB", 1: "TQB", 2: "RB", 3: "RB/WR", 4: "WR", 5: "WR/TE", 6: "TE",
+    7: "OP", 8: "DT", 9: "DE", 10: "LB", 11: "DL", 12: "CB", 13: "S",
+    14: "DB", 15: "DP", 16: "D/ST", 17: "K", 18: "P", 19: "HC", 23: "FLEX",
+}
+BENCH_SLOT, IR_SLOT = 20, 21
+NON_STARTER_SLOTS = {BENCH_SLOT, IR_SLOT}
+
+# ESPN defaultPositionId -> the player's own position (what they are, not where they're slotted).
+POSITIONS = {1: "QB", 2: "RB", 3: "WR", 4: "TE", 5: "K", 16: "D/ST"}
+# The player's own position -> the ESPN lineup slot id that filters the player list to it.
+POSITION_SLOTS = {"QB": 0, "RB": 2, "WR": 4, "TE": 6, "K": 17, "D/ST": 16}
+
+# In player stat entries: statSourceId 0 = actual, 1 = projected;
+# statSplitTypeId 0 = season total, 1 = one scoring period (week).
+ACTUAL_SOURCE, PROJECTED_SOURCE = 0, 1
+SEASON_SPLIT, WEEK_SPLIT = 0, 1
+
+
+class EspnError(Exception):
+    """ESPN refused the request or returned something unusable."""
+
+
+@dataclass(frozen=True)
+class Team:
+    team_id: int
+    name: str       # the team name set in ESPN
+    owner: str      # owner's ESPN display name
+    label: str      # short name used on charts (nickname or first name)
+
+
+@dataclass(frozen=True)
+class Game:
+    """One head-to-head result. away_id is None for a bye."""
+    week: int
+    home_id: int
+    home_points: float
+    away_id: int | None
+    away_points: float
+    winner: str     # "HOME", "AWAY", "TIE" or "UNDECIDED"
+
+
+@dataclass(frozen=True)
+class Starter:
+    """One player in a starting lineup slot for one scoring period."""
+    name: str
+    slot: str       # lineup slot label: "WR", "FLEX", ...
+    position: str   # the player's own position: "WR", "RB", ...
+    points: float
+
+
+@dataclass(frozen=True)
+class Player:
+    """A rostered player or a free agent, with numbers for the current week."""
+    player_id: int
+    name: str
+    position: str
+    slot: str | None         # lineup slot on a fantasy team; None for free agents
+    projected: float | None  # projected points this scoring period
+    average: float | None    # actual points per game this season
+    percent_owned: float
+    injury: str
+    ros_average: float | None = None  # ESPN's rest-of-season projection, points per game
+    games: int = 0                    # games played this season
+
+
+@dataclass(frozen=True)
+class RosterSpot:
+    """One rostered player in one past scoring period: where they were slotted and what they did."""
+    player_id: int
+    name: str
+    position: str          # the player's own position
+    slot: str              # lineup slot label, "BENCH" or "IR"
+    points: float          # actual points that period (0 if none)
+    projected: float       # ESPN's projection for that period (0 if none, e.g. a bye)
+    pro_team_id: int = 0   # the player's NFL team (ESPN team id)
+
+    @property
+    def started(self) -> bool:
+        return self.slot not in ("BENCH", "IR")
+
+
+@dataclass(frozen=True)
+class WeekScore:
+    """What one player scored in one past scoring period."""
+    player_id: int
+    name: str
+    position: str
+    points: float
+
+
+@dataclass(frozen=True)
+class Season:
+    league_name: str
+    teams: dict[int, Team]
+    games: list[Game]
+    regular_season_weeks: int
+    # matchup week -> the ESPN scoring periods it covers (usually just [week])
+    scoring_periods: dict[int, list[int]]
+    # starting lineup slot label -> how many ({"QB": 1, "RB": 2, "WR": 2, "FLEX": 1, ...})
+    lineup_slots: dict[str, int] = field(default_factory=dict)
+    playoff_teams: int = 0
+    # how standings ties are broken, e.g. "TOTAL_POINTS_SCORED" or "H2H_RECORD"
+    seeding_rule: str = "TOTAL_POINTS_SCORED"
+    current_period: int = 0  # ESPN's current scoring period (NFL week)
+
+    def completed_weeks(self) -> list[int]:
+        """Regular-season weeks in which every game has a final result."""
+        by_week = defaultdict(list)
+        for g in self.games:
+            by_week[g.week].append(g)
+        return sorted(
+            week for week, games in by_week.items()
+            if week <= self.regular_season_weeks
+            and all(g.winner != "UNDECIDED" for g in games)
+        )
+
+
+class EspnClient:
+    def __init__(self, config: Config, timeout: int = 30):
+        self.base = API.format(season=config.season, league=config.league_id)
+        self.season_year = config.season
+        self.cookie = "; ".join(f"{k}={v}" for k, v in config.cookies().items())
+        self.nicknames = config.nicknames
+        self.timeout = timeout
+
+    def _get(self, query: str, extra_headers: dict[str, str] | None = None) -> dict:
+        headers = {"User-Agent": "Mozilla/5.0", **(extra_headers or {})}
+        if self.cookie:
+            headers["Cookie"] = self.cookie
+        req = urllib.request.Request(f"{self.base}?{query}", headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            hint = (" The league is private and the cookies are missing or expired:"
+                    " log in to ESPN and update them.") if err.code in (401, 403) else ""
+            raise EspnError(f"ESPN returned HTTP {err.code}.{hint}") from err
+        except urllib.error.URLError as err:
+            raise EspnError(f"Could not reach ESPN: {err.reason}") from err
+
+    def season(self) -> Season:
+        """Teams, owners, settings and every scheduled game, in one request."""
+        return parse_season(self._get("view=mTeam&view=mMatchup&view=mSettings"), self.nicknames)
+
+    def starters(self, week: int, period: int) -> dict[int, list[Starter]]:
+        """Each team's starting lineup in one scoring period of a matchup week."""
+        return to_starters(self.lineups(week, period))
+
+    def lineups(self, week: int, period: int) -> dict[int, list[RosterSpot]]:
+        """Each team's whole roster in one scoring period: starters, bench and IR,
+        with actual and projected points."""
+        data = self._get(f"view=mBoxscore&scoringPeriodId={period}")
+        return parse_lineups(data, week, period)
+
+    def rosters(self, period: int) -> dict[int, list[Player]]:
+        """Every team's current roster, with this period's projections."""
+        data = self._get(f"view=mRoster&scoringPeriodId={period}")
+        return {
+            t["id"]: [_player(e["playerPoolEntry"]["player"], period, self.season_year,
+                              e.get("lineupSlotId"), e["playerPoolEntry"])
+                      for e in t.get("roster", {}).get("entries", [])]
+            for t in data.get("teams", [])
+        }
+
+    def free_agents(self, period: int, limit: int = 300) -> list[Player]:
+        """The most-owned free agents and waiver players, with this period's projections."""
+        fantasy_filter = {"players": {
+            "filterStatus": {"value": ["FREEAGENT", "WAIVERS"]},
+            "limit": limit,
+            "sortPercOwned": {"sortPriority": 1, "sortAsc": False},
+        }}
+        data = self._get(f"view=kona_player_info&scoringPeriodId={period}",
+                         {"X-Fantasy-Filter": json.dumps(fantasy_filter)})
+        return [_player(e.get("player", e), period, self.season_year, None, e)
+                for e in data.get("players", [])]
+
+    def top_scorers(self, period: int, position: str, limit: int = 60) -> list[WeekScore]:
+        """The highest scorers at one position in a past scoring period, rostered or not."""
+        slot_id = POSITION_SLOTS.get(position)
+        if slot_id is None:
+            return []
+        fantasy_filter = {"players": {
+            "filterSlotIds": {"value": [slot_id]},
+            "limit": limit,
+            "sortAppliedStatTotalForScoringPeriodId": {"sortAsc": False, "sortPriority": 1, "value": period},
+        }}
+        data = self._get(f"view=kona_player_info&scoringPeriodId={period}",
+                         {"X-Fantasy-Filter": json.dumps(fantasy_filter)})
+        return parse_top_scorers(data, period)
+
+
+def parse_top_scorers(data: dict, period: int) -> list[WeekScore]:
+    """Players and their actual points in one period from a kona_player_info response, best first."""
+    out = []
+    for e in data.get("players", []):
+        player = e.get("player", e)
+        points = _week_points(player, period, ACTUAL_SOURCE)
+        if points is not None:
+            out.append(WeekScore(player.get("id", 0), player.get("fullName", ""),
+                                 POSITIONS.get(player.get("defaultPositionId"), "?"), points))
+    return sorted(out, key=lambda s: -s.points)
+
+
+def parse_lineups(data: dict, week: int, period: int) -> dict[int, list[RosterSpot]]:
+    """Whole rosters (starters, bench, IR) from an mBoxscore response, keyed by team id."""
+    lineups: dict[int, list[RosterSpot]] = defaultdict(list)
+    for matchup in data.get("schedule", []):
+        if matchup.get("matchupPeriodId") != week:
+            continue
+        for side in ("home", "away"):
+            team = matchup.get(side) or {}
+            roster = team.get("rosterForCurrentScoringPeriod", {})
+            for entry in roster.get("entries", []):
+                slot_id = entry.get("lineupSlotId")
+                if slot_id == BENCH_SLOT:
+                    slot = "BENCH"
+                elif slot_id == IR_SLOT:
+                    slot = "IR"
+                elif slot_id in SLOT_LABELS:
+                    slot = SLOT_LABELS[slot_id]
+                else:
+                    continue
+                player = entry["playerPoolEntry"]["player"]
+                lineups[team["teamId"]].append(RosterSpot(
+                    player_id=player.get("id", 0),
+                    name=player.get("fullName", ""),
+                    position=POSITIONS.get(player.get("defaultPositionId"), slot),
+                    slot=slot,
+                    points=_week_points(player, period, ACTUAL_SOURCE) or 0.0,
+                    projected=_week_points(player, period, PROJECTED_SOURCE) or 0.0,
+                    pro_team_id=player.get("proTeamId", 0),
+                ))
+    return dict(lineups)
+
+
+def to_starters(lineups: dict[int, list[RosterSpot]]) -> dict[int, list[Starter]]:
+    """Just the starting lineups."""
+    return {team_id: [Starter(s.name, s.slot, s.position, s.points) for s in spots if s.started]
+            for team_id, spots in lineups.items()}
+
+
+def parse_starters(data: dict, week: int, period: int) -> dict[int, list[Starter]]:
+    """Starting lineups from an mBoxscore response, keyed by team id."""
+    return to_starters(parse_lineups(data, week, period))
+
+
+def parse_season(data: dict, nicknames: dict[str, str] | None = None) -> Season:
+    """Build a Season from ESPN's mTeam + mMatchup + mSettings response."""
+    settings = data.get("settings", {})
+    schedule = settings.get("scheduleSettings", {})
+    slot_counts = settings.get("rosterSettings", {}).get("lineupSlotCounts", {})
+    return Season(
+        league_name=settings.get("name", "Fantasy league"),
+        teams=_teams(data, nicknames or {}),
+        games=[_game(m) for m in data.get("schedule", []) if "home" in m],
+        regular_season_weeks=schedule.get("matchupPeriodCount", 99),
+        scoring_periods={
+            int(week): periods
+            for week, periods in schedule.get("matchupPeriods", {}).items()
+        },
+        lineup_slots={
+            SLOT_LABELS[int(slot_id)]: count
+            for slot_id, count in slot_counts.items()
+            if count and int(slot_id) in SLOT_LABELS
+        },
+        playoff_teams=schedule.get("playoffTeamCount", 0),
+        seeding_rule=schedule.get("playoffSeedingRule", "TOTAL_POINTS_SCORED"),
+        current_period=data.get("scoringPeriodId", 0),
+    )
+
+
+def _teams(data: dict, nicknames: dict[str, str]) -> dict[int, Team]:
+    """Teams keyed by id. Labels are nicknames, else owner first names
+    (with a last initial added when two owners share a first name)."""
+    members = {m["id"]: m for m in data.get("members", [])}
+    owners = {t["id"]: members.get((t.get("owners") or [None])[0], {}) for t in data.get("teams", [])}
+    first_names = [o.get("firstName") for o in owners.values()]
+
+    teams = {}
+    for t in data.get("teams", []):
+        owner = owners[t["id"]]
+        display, first = owner.get("displayName", ""), owner.get("firstName", "")
+        if first and first_names.count(first) > 1 and owner.get("lastName"):
+            first = f"{first} {owner['lastName'][0]}."
+        label = nicknames.get(display) or first or display or f"Team {t['id']}"
+        teams[t["id"]] = Team(t["id"], _team_name(t), display, label)
+    return teams
+
+
+def _game(m: dict) -> Game:
+    away = m.get("away")
+    return Game(
+        week=m["matchupPeriodId"],
+        home_id=m["home"]["teamId"],
+        home_points=m["home"].get("totalPoints", 0.0),
+        away_id=away["teamId"] if away else None,
+        away_points=away.get("totalPoints", 0.0) if away else 0.0,
+        winner=m.get("winner", "UNDECIDED"),
+    )
+
+
+def _team_name(team: dict) -> str:
+    """ESPN stores the team name under different keys depending on the view."""
+    if team.get("name"):
+        return team["name"]
+    return f"{team.get('location', '')} {team.get('nickname', '')}".strip() or f"Team {team['id']}"
+
+
+def _week_points(player: dict, period: int, source: int) -> float | None:
+    """Actual or projected points for one scoring period, or None if ESPN has none."""
+    for s in player.get("stats", []):
+        if (s.get("statSourceId") == source
+                and s.get("statSplitTypeId") == WEEK_SPLIT
+                and s.get("scoringPeriodId") == period):
+            return s.get("appliedTotal", 0.0)
+    return None
+
+
+def _season_average(player: dict, season: int) -> float | None:
+    """Actual points per game so far this season."""
+    for s in player.get("stats", []):
+        if (s.get("statSourceId") == ACTUAL_SOURCE and s.get("statSplitTypeId") == SEASON_SPLIT
+                and s.get("seasonId", season) == season and s.get("appliedAverage") is not None):
+            return s["appliedAverage"]
+    return None
+
+
+def _season_stats(player: dict, season: int) -> tuple[float | None, int]:
+    """ESPN's rest-of-season projection (points per game) and games played so far."""
+    ros, games = None, 0
+    for s in player.get("stats", []):
+        if s.get("seasonId", season) != season or s.get("statSplitTypeId") != SEASON_SPLIT:
+            continue
+        if s.get("statSourceId") == PROJECTED_SOURCE:
+            ros = s.get("appliedAverage")
+        elif s.get("statSourceId") == ACTUAL_SOURCE and s.get("appliedAverage"):
+            games = round(s.get("appliedTotal", 0.0) / s["appliedAverage"])
+    return ros, games
+
+
+def _player(player: dict, period: int, season: int, slot_id: int | None,
+            entry: dict | None = None) -> Player:
+    ownership = (entry or {}).get("ownership") or player.get("ownership") or {}
+    if slot_id is None:
+        slot = None
+    elif slot_id == BENCH_SLOT:
+        slot = "BENCH"
+    elif slot_id == IR_SLOT:
+        slot = "IR"
+    else:
+        slot = SLOT_LABELS.get(slot_id, "?")
+    ros, games = _season_stats(player, season)
+    return Player(
+        player_id=player.get("id", 0),
+        name=player.get("fullName", ""),
+        position=POSITIONS.get(player.get("defaultPositionId"), "?"),
+        slot=slot,
+        projected=_week_points(player, period, PROJECTED_SOURCE),
+        average=_season_average(player, season),
+        percent_owned=round(ownership.get("percentOwned", 0.0), 1),
+        injury=player.get("injuryStatus") or "",
+        ros_average=ros,
+        games=games,
+    )

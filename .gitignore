@@ -1,0 +1,12 @@
+# ESPN login cookies: never share or commit these
+ids.txt
+.env
+
+# Your league's settings (copy league.example.toml to make your own)
+league.toml
+
+# Private notes and anything with real league details: stays on this computer
+private/
+
+out/
+__pycache__/

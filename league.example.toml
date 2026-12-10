@@ -1,0 +1,23 @@
+# Copy this file to league.toml and fill in your league.
+
+# From your league's URL: https://fantasy.espn.com/football/league?leagueId=123456
+league_id = 123456
+season = 2026
+
+# Optional. Your name or ESPN display name, so "My team" knows which team is yours.
+# manager = "Your Name"
+
+# Optional. Where to find login cookies for a private league (default: ids.txt).
+# The file holds two lines, copied from your browser's cookies on espn.com:
+#   espn_s2:"AEB..."
+#   SWID:"{ABCD-...}"
+# Or set the ESPN_S2 and ESPN_SWID environment variables instead.
+# cookie_file = "ids.txt"
+
+# Optional. Where reports are saved (default: out).
+# output_dir = "out"
+
+# Optional. Names to show on charts, keyed by ESPN display name.
+# Anyone not listed shows as their first name.
+[nicknames]
+# SomeEspnUser123 = "Sam"
