@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fantasy-report"
+version = "1.0.0"
+description = "Weekly luck, schedule and scoring report for an ESPN fantasy football league."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["matplotlib>=3.8"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Games/Entertainment",
+]
+
+[project.optional-dependencies]
+dev = ["coverage[toml]>=7.4"]
+
+[project.scripts]
+fantasy-report = "fantasy_report.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/cjdavis62/espn-fantasy"
+
+[tool.setuptools]
+packages = ["fantasy_report"]
+
+[tool.setuptools.package-data]
+fantasy_report = ["web/*.html"]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", "out/*", "private/*"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+skip_covered = true
+exclude_also = [
+    'if __name__ == "__main__":',
+    "if not __package__:",
+]

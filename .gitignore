@@ -10,3 +10,10 @@ private/
 
 out/
 __pycache__/
+
+# Test and build leftovers
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/

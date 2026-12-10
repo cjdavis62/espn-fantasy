@@ -15,7 +15,7 @@ import datetime
 import json
 import urllib.request
 
-from fetch_league import BASE, HERE, VIEWS, fetch, load_cookie_header
+from fetch_league import HERE, VIEWS, base_url, fetch, load_cookie_header, load_settings
 from fetch_weekly import (
     POSITIONS,
     PROJECTED,
@@ -78,7 +78,7 @@ def teams_overview(data: dict) -> list[dict]:
     return out
 
 
-def free_agents(cookie: str, week: int) -> list[dict]:
+def free_agents(cookie: str, week: int, base: str) -> list[dict]:
     fantasy_filter = {
         "players": {
             "filterStatus": {"value": ["FREEAGENT", "WAIVERS"]},
@@ -86,7 +86,7 @@ def free_agents(cookie: str, week: int) -> list[dict]:
             "sortPercOwned": {"sortPriority": 1, "sortAsc": False},
         }
     }
-    req = urllib.request.Request(f"{BASE}?view=kona_player_info", headers={
+    req = urllib.request.Request(f"{base}?view=kona_player_info", headers={
         "Cookie": cookie,
         "User-Agent": "Mozilla/5.0",
         "X-Fantasy-Filter": json.dumps(fantasy_filter),
@@ -116,8 +116,10 @@ def free_agents(cookie: str, week: int) -> list[dict]:
 
 
 def main() -> None:
-    cookie = load_cookie_header()
-    data = fetch(f"{BASE}?{VIEWS}", cookie)
+    config = load_settings()
+    cookie = load_cookie_header(config)
+    base = base_url(config)
+    data = fetch(f"{base}?{VIEWS}", cookie)
     week = data.get("scoringPeriodId", 0)
 
     overview = {
@@ -125,7 +127,7 @@ def main() -> None:
         "week": week,
         "settings": league_settings(data),
         "teams": teams_overview(data),
-        "freeAgents": free_agents(cookie, week),
+        "freeAgents": free_agents(cookie, week, base),
     }
 
     out_dir = HERE / "out"

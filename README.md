@@ -1,12 +1,19 @@
 # Fantasy football weekly report
 
+[![Tests](https://github.com/cjdavis62/espn-fantasy/actions/workflows/tests.yml/badge.svg)](https://github.com/cjdavis62/espn-fantasy/actions/workflows/tests.yml)
+[![Coverage: 100%](https://img.shields.io/badge/coverage-100%25-brightgreen)](#development)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 Builds a weekly report for an ESPN fantasy football league: who has been lucky
 or unlucky with their schedule, where each team could have finished with a
 different schedule, who scores the most, where each team is strong or weak by
 position, and which free agents would help each team. Everything runs from a
 local web page with buttons, or from the command line.
 
-![Example report](docs/example-report.png)
+![Example report: made-up teams](docs/example-report.png)
+
+Nothing here changes your league: it only reads (no lineup, waiver or trade calls).
 
 ## The control page
 
@@ -122,9 +129,15 @@ Only finished regular-season weeks are counted.
 Needs Python 3.11 or newer.
 
 ```
-pip install -r requirements.txt
+git clone https://github.com/cjdavis62/espn-fantasy.git
+cd espn-fantasy
+pip install -e .                       # or: pip install -r requirements.txt
 cp league.example.toml league.toml     # then put your league ID in it
 ```
+
+`pip install -e .` also adds a `fantasy-report` command that works like
+`python -m fantasy_report`. In `league.toml`, set `manager` to your name or
+ESPN display name so **My team** knows which team is yours.
 
 **Private leagues** also need two login cookies from espn.com, `espn_s2` and
 `SWID`. In your browser, log in to ESPN, open developer tools, go to
@@ -176,9 +189,7 @@ Suggestions go to `out/suggestions-week<N>/` (`suggestions.json`, `.csv`,
 
 The older scripts (`fetch_league.py`, `fetch_overview.py`, `fetch_weekly.py`,
 `digest.py`) still work on their own and have buttons under **Raw data**. They
-have the league ID written into them rather than reading `league.toml`.
-
-Nothing here changes the league: no lineup, waiver or trade calls.
+read the same `league.toml` and `ids.txt`.
 
 ## Code layout
 
@@ -197,5 +208,24 @@ Nothing here changes the league: no lineup, waiver or trade calls.
 | `fantasy_report/app.py` + `web/index.html` | the control page (standard library only) |
 | `fantasy_report/__main__.py` | command-line entry point |
 
-`stats.py`, `schedules.py`, `lineups.py`, `suggestions.py` and `trades.py` do no network or file work, so
-they're easy to test. Run the tests with `python -m unittest`.
+`stats.py`, `schedules.py`, `lineups.py`, `suggestions.py` and `trades.py` do no network or file work.
+
+## Development
+
+```
+pip install -e ".[dev]"
+python -m unittest discover -s tests -t .                         # run the tests
+python -m coverage run -m unittest discover -s tests -t . && python -m coverage report
+```
+
+The tests cover every line and every branch, and `coverage report` fails below
+100%. They never touch the network or a real league: ESPN and the NFL site are
+replaced by a small made-up league in `tests/fixtures.py`, and the control
+page's tests run its server on a free local port.
+
+Every push and pull request runs the tests on Linux and Windows with Python
+3.11 to 3.14 ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
+
+## License
+
+[MIT](LICENSE). Not affiliated with or endorsed by ESPN or the NFL.

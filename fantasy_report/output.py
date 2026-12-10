@@ -214,8 +214,8 @@ def write_suggestions(folder: Path, league_name: str, period: int,
                 "add": _player_json(s.add), "drop": _player_json(s.drop),
                 "week_gain": s.week_gain, "season_gain": s.season_gain, "note": s.note,
             } for s in items],
-        } for tid, items in sorted(suggestions.items(), key=lambda kv: teams[kv[0]].label)
-            if tid in teams],
+        } for tid, items in sorted(((tid, items) for tid, items in suggestions.items() if tid in teams),
+                                   key=lambda kv: teams[kv[0]].label)],
     }
     (folder / "suggestions.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
     _write_csv(folder / "suggestions.csv", [

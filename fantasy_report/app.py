@@ -113,6 +113,7 @@ class App:
                 if line.startswith(marker):
                     job.output = Path(line[len(marker):].strip()).name
         code = job.process.wait()
+        job.process.stdout.close()
         job.finished = time.time()
         if job.status == "running":
             job.status = "done" if code == 0 else "failed"
@@ -241,7 +242,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, file.read_bytes(), kind)
         self._error(HTTPStatus.NOT_FOUND, "Not found.")
 
+    def _read_body(self) -> bytes | None:
+        """The request body (at most 10 KB), or None if its length is unreadable.
+
+        Read before any reply, even a refusal: closing a connection with unread
+        data can cut the reply off before the browser sees it."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return None
+        return self.rfile.read(min(max(length, 0), 10000))
+
     def do_POST(self) -> None:
+        raw = self._read_body()
         if not self._host_ok():
             return self._error(HTTPStatus.FORBIDDEN, "Use http://127.0.0.1 or http://localhost.")
         # JSON-only: a browser won't send this content type from another site without
@@ -249,9 +262,10 @@ class Handler(BaseHTTPRequestHandler):
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
             return self._error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Send JSON.")
         try:
-            length = int(self.headers.get("Content-Length") or 0)
-            body = json.loads(self.rfile.read(min(length, 10000)) or b"{}")
-        except (ValueError, json.JSONDecodeError):
+            body = json.loads(raw or b"{}") if raw is not None else None
+        except ValueError:  # includes json.JSONDecodeError
+            body = None
+        if not isinstance(body, dict):
             return self._error(HTTPStatus.BAD_REQUEST, "Bad JSON.")
         path = urlparse(self.path).path
         if path == "/api/run":

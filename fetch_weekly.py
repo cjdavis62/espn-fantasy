@@ -14,7 +14,7 @@ import json
 import sys
 import urllib.request
 
-from fetch_league import BASE, CONFIG, HERE, VIEWS, fetch, load_cookie_header
+from fetch_league import HERE, VIEWS, base_url, fetch, load_cookie_header, load_settings
 
 POSITIONS = {1: "QB", 2: "RB", 3: "WR", 4: "TE", 5: "K", 16: "D/ST"}
 SLOTS = {0: "QB", 2: "RB", 4: "WR", 6: "TE", 16: "D/ST", 17: "K", 20: "BENCH", 21: "IR", 23: "FLEX"}
@@ -111,7 +111,7 @@ def percent_owned(entry: dict, player: dict) -> float:
     return 0.0
 
 
-def fetch_free_agents(cookie: str, week: int) -> list[dict]:
+def fetch_free_agents(cookie: str, week: int, base: str) -> list[dict]:
     fantasy_filter = {
         "players": {
             "filterStatus": {"value": ["FREEAGENT", "WAIVERS"]},
@@ -119,7 +119,7 @@ def fetch_free_agents(cookie: str, week: int) -> list[dict]:
             "sortPercOwned": {"sortPriority": 1, "sortAsc": False},
         }
     }
-    url = f"{BASE}?view=kona_player_info"
+    url = f"{base}?view=kona_player_info"
     req = urllib.request.Request(url, headers={
         "Cookie": cookie,
         "User-Agent": "Mozilla/5.0",
@@ -143,16 +143,18 @@ def fetch_free_agents(cookie: str, week: int) -> list[dict]:
 
 
 def main() -> None:
-    manager = sys.argv[1] if len(sys.argv) > 1 else CONFIG.manager
+    config = load_settings()
+    manager = sys.argv[1] if len(sys.argv) > 1 else config.manager
     if not manager:
         sys.exit('Pass your name, e.g. python fetch_weekly.py "Your Name", or set manager in league.toml.')
-    cookie = load_cookie_header()
+    cookie = load_cookie_header(config)
+    base = base_url(config)
 
-    data = fetch(f"{BASE}?{VIEWS}", cookie)
+    data = fetch(f"{base}?{VIEWS}", cookie)
     week = data.get("scoringPeriodId", 0)
     my_team = find_my_team(data, manager)
 
-    free_agents = fetch_free_agents(cookie, week)
+    free_agents = fetch_free_agents(cookie, week, base)
     by_pos: dict[str, list[dict]] = {}
     for fa in free_agents:
         by_pos.setdefault(fa["pos"], []).append(fa)
