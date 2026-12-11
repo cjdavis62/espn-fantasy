@@ -51,7 +51,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 60px; }
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; color: var(--ink-2); }
 .row { display: flex; gap: 12px; flex-wrap: wrap; }
 .row > .field { flex: 1 1 120px; }
-input[type=number], input[type=text], select { font: inherit; font-size: 14px; color: var(--ink);
+input[type=number], input[type=text], input[type=password], select { font: inherit; font-size: 14px; color: var(--ink);
   background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; width: 100%; }
 label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin-bottom: 12px; }
 button { font: inherit; font-weight: 600; font-size: 14px; border-radius: 8px; padding: 9px 16px; cursor: pointer;
@@ -125,7 +125,11 @@ p.big small { font-size: 14px; font-weight: 400; color: var(--ink-2); }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px;
   padding: 10px 14px; border-radius: var(--radius); border: 1px solid var(--down); color: var(--ink);
   background: color-mix(in srgb, var(--down) 10%, var(--surface)); }
-.notice[hidden] { display: none; }
+.notice[hidden], header nav[hidden] { display: none; }
+.notice.ok { border-color: var(--up); background: color-mix(in srgb, var(--up) 10%, var(--surface)); }
+form.setup { max-width: 640px; }
+fieldset.cookies { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 4px 0 16px; }
+fieldset.cookies legend { font-weight: 600; padding: 0 4px; }
 details.advanced { margin-top: 16px; }
 details.advanced summary { cursor: pointer; font-weight: 600; }
 details.advanced[open] summary { margin-bottom: 10px; }
@@ -159,6 +163,28 @@ th[aria-sort="descending"]::after { content: " ▼"; }
 </header>
 <main>
   <div id="notice" class="notice" role="alert" hidden><span id="notice-text"></span> <button class="secondary" id="notice-close" aria-label="Dismiss message">Dismiss</button></div>
+  <!-- Setup (only when there's no league yet) -->
+  <div id="tab-setup" hidden>
+    <form class="card setup" id="setup-form">
+      <h2>Set up your league</h2>
+      <p class="desc">Tell the report which ESPN league to read. Everything is checked with ESPN before it's saved. Nothing here changes your league.</p>
+      <label class="field">League: its ID or the address of its page on ESPN
+        <input id="su-league" type="text" required autocomplete="off" placeholder="https://fantasy.espn.com/football/league?leagueId=123456">
+      </label>
+      <label class="field">Your name or ESPN display name (optional, for My team)
+        <input id="su-manager" type="text" autocomplete="off">
+      </label>
+      <fieldset class="cookies">
+        <legend>Private league? Your ESPN login cookies</legend>
+        <p class="hint">Leave both empty for a public league. Otherwise: log in at espn.com, open the browser's developer tools (F12), go to <strong>Application</strong> (Chrome, Edge) or <strong>Storage</strong> (Firefox), then <strong>Cookies</strong> → espn.com, and copy the values of <code>espn_s2</code> and <code>SWID</code>.</p>
+        <label class="field">espn_s2<input id="su-s2" type="password" autocomplete="off"></label>
+        <label class="field">SWID<input id="su-swid" type="password" autocomplete="off" placeholder="{XXXXXXXX-XXXX-...}"></label>
+        <p class="hint" id="su-where"></p>
+      </fieldset>
+      <button type="submit" id="su-save">Check with ESPN and save</button>
+    </form>
+  </div>
+
   <!-- My team -->
   <div id="tab-myteam" hidden>
     <div class="toolbar">
@@ -268,7 +294,9 @@ const ago = (t) => {
 };
 
 /* ---------- tabs ---------- */
+let setupMode = false;
 function route() {
+  if (setupMode) return;
   const [tab, ...rest] = (location.hash.slice(1) || "myteam").split("/");
   const name = decodeURIComponent(rest.join("/"));
   for (const t of ["myteam", "run", "reports", "suggestions"]) $(`#tab-${t}`).hidden = t !== tab;
@@ -286,6 +314,7 @@ window.addEventListener("hashchange", route);
 async function loadLeague() {
   try {
     const cfg = await api("/api/config");
+    if (cfg.setup) { setupMode = true; showSetup(cfg); return; }
     $("#league-sub").textContent = `League ${cfg.league_id} · ${cfg.season} · loading from ESPN…`;
     const lg = await api("/api/league");
     $("#league-name").textContent = lg.name;
@@ -305,10 +334,13 @@ async function loadLeague() {
 }
 
 /* ---------- messages ---------- */
-function notify(message) {
+function notify(message, kind = "error") {
   $("#notice-text").textContent = message;
+  $("#notice").classList.toggle("ok", kind === "ok");
   $("#notice").hidden = false;
 }
+const done = sessionStorage.getItem("setup-done");
+if (done) { sessionStorage.removeItem("setup-done"); notify(done, "ok"); }
 $("#notice-close").addEventListener("click", () => { $("#notice").hidden = true; });
 
 /* ---------- running tasks ---------- */
@@ -560,6 +592,37 @@ function wireSort(root) {
     th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sort(); } });
   });
 }
+
+/* ---------- setup ---------- */
+function showSetup(cfg) {
+  document.querySelector("header nav").hidden = true;
+  for (const t of ["myteam", "run", "reports", "suggestions"]) $(`#tab-${t}`).hidden = true;
+  $("#tab-setup").hidden = false;
+  $("#league-sub").textContent = "Setup";
+  $("#su-where").textContent = cfg.password_store
+    ? "They'll be saved in your system's password store, not in a file."
+    : `They'll be saved in ids.txt next to ${cfg.settings_file}. (Install the keyring package to use your system's password store instead.)`;
+  $("#su-league").focus();
+}
+$("#setup-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const button = $("#su-save");
+  button.disabled = true;
+  button.textContent = "Checking with ESPN…";
+  try {
+    const r = await api("/api/setup", {
+      league: $("#su-league").value, manager: $("#su-manager").value,
+      espn_s2: $("#su-s2").value, swid: $("#su-swid").value,
+    });
+    sessionStorage.setItem("setup-done", r.warning ? `Set up ${r.league}. ${r.warning}` : `Set up ${r.league}.`);
+    location.hash = "#myteam";
+    location.reload();
+  } catch (err) {
+    notify(err.message);
+    button.disabled = false;
+    button.textContent = "Check with ESPN and save";
+  }
+});
 
 /* ---------- my team ---------- */
 // Escaped for HTML ("<1%" would otherwise start a tag).

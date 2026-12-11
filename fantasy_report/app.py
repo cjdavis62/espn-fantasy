@@ -27,8 +27,9 @@ from urllib.parse import parse_qs, unquote, urlparse
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from fantasy_report.config import Config, ConfigError
+from fantasy_report.config import Config, ConfigError, keyring_available
 from fantasy_report.espn import EspnClient, EspnError
+from fantasy_report.setup import run_setup
 from fantasy_report.text import RESULT_MARKER
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -56,11 +57,18 @@ class Job:
                 "started": self.started, "finished": self.finished, "output": self.output}
 
 
-class App:
-    """State shared by all requests: the config, the one running job, and a cached league read."""
+SETUP_NEEDED = "Finish setup first: the page needs your league before it can run anything."
 
-    def __init__(self, config: Config):
+
+class App:
+    """State shared by all requests: the config, the one running job, and a cached league read.
+
+    Without a config (no league.toml or no league_id in it) the app is in setup mode: the page shows
+    the setup form, and setup() is the only thing that works until it succeeds."""
+
+    def __init__(self, config: Config | None, config_path: Path | None = None):
         self.config = config
+        self.config_path = config_path or PROJECT_DIR / "league.toml"
         self.lock = threading.Lock()
         self.job: Job | None = None
         self.next_id = 1
@@ -70,6 +78,8 @@ class App:
 
     def command_for(self, task: str, options: dict) -> list[str]:
         """The command line for a task. Options are checked here, never passed through raw."""
+        if self.config is None:
+            raise RuntimeError(SETUP_NEEDED)
         py = [sys.executable, "-u"]
         base = ["--league-id", str(self.config.league_id), "--season", str(self.config.season)]
         week = options.get("week")
@@ -128,7 +138,20 @@ class App:
 
     # -- league and outputs ----------------------------------------------------
 
+    def setup(self, options: dict) -> dict:
+        """Check and save the league and cookies the setup form sent; leave setup mode on success."""
+        if self.config is not None:
+            raise RuntimeError("Already set up. Edit league.toml to change the league.")
+        def field(name: str) -> str:
+            return str(options.get(name, ""))[:2000]
+        result = run_setup(self.config_path, field("league"), field("manager"), field("espn_s2"), field("swid"))
+        self.config = result.config
+        return {"ok": True, "league": result.league_name, "cookies_saved_to": result.cookies_saved_to,
+                "warning": result.warning}
+
     def league(self, refresh: bool = False) -> dict:
+        if self.config is None:
+            raise ConfigError(SETUP_NEEDED)
         if self._league and not refresh and time.time() - self._league[0] < LEAGUE_CACHE_SECONDS:
             return self._league[1]
         season = EspnClient(self.config).season()
@@ -147,6 +170,8 @@ class App:
 
     def outputs(self) -> list[dict]:
         """Everything in the output folder, newest first."""
+        if self.config is None:
+            return []
         root = self.config.output_dir
         if not root.exists():
             return []
@@ -169,6 +194,8 @@ class App:
 
     def output_file(self, relative: str) -> Path | None:
         """A file inside the output folder, or None (never anything outside it)."""
+        if self.config is None:
+            return None
         root = self.config.output_dir.resolve()
         path = (root / relative).resolve()
         if root not in path.parents or not path.is_file():
@@ -222,7 +249,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         if path == "/api/config":
             c = self.app.config
-            return self._json({"league_id": c.league_id, "season": c.season,
+            if c is None:
+                return self._json({"setup": True, "settings_file": str(self.app.config_path),
+                                   "password_store": keyring_available()})
+            return self._json({"setup": False, "league_id": c.league_id, "season": c.season,
                                "output_dir": str(c.output_dir)})
         if path == "/api/league":
             try:
@@ -286,6 +316,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/stop":
             self.app.stop()
             return self._json({"ok": True})
+        if path == "/api/setup":
+            try:
+                return self._json(self.app.setup(body))
+            except ConfigError as err:
+                return self._error(HTTPStatus.BAD_REQUEST, str(err))
+            except RuntimeError as err:
+                return self._error(HTTPStatus.CONFLICT, str(err))
         self._error(HTTPStatus.NOT_FOUND, "Not found.")
 
 
@@ -316,8 +353,10 @@ def open_page(url: str) -> None:
     webbrowser.open(url)
 
 
-def serve(config: Config, port: int = 8765, open_browser: bool = True) -> None:
-    handler = type("BoundHandler", (Handler,), {"app": App(config), "port": port})
+def serve(config: Config | None, port: int = 8765, open_browser: bool = True,
+          config_path: Path | None = None) -> None:
+    """Serve the page. With no config, it opens on the setup form (settings go to `config_path`)."""
+    handler = type("BoundHandler", (Handler,), {"app": App(config, config_path), "port": port})
     try:
         server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     except OSError as err:

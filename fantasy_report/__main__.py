@@ -88,11 +88,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _config_path(args: argparse.Namespace) -> Path:
+    if args.config == DEFAULT_CONFIG and not args.config.exists():
+        return PROJECT_DIR / DEFAULT_CONFIG  # started from another folder
+    return args.config
+
+
 def _config(args: argparse.Namespace) -> Config:
-    config_path = args.config
-    if config_path == DEFAULT_CONFIG and not config_path.exists():
-        config_path = PROJECT_DIR / DEFAULT_CONFIG  # started from another folder
-    return load_config(config_path, season_lookup=current_season, league_id=args.league_id, season=args.season)
+    return load_config(_config_path(args), season_lookup=current_season, league_id=args.league_id,
+                       season=args.season)
 
 
 def _weeks(season: Season, week: int | None) -> list[int]:
@@ -232,7 +236,11 @@ def main(argv: list[str] | None = None) -> None:
     try:
         if args.task == "app":
             from fantasy_report.app import serve
-            serve(_config(args), port=args.port, open_browser=not args.no_browser)
+            try:
+                config: Config | None = _config(args)
+            except ConfigError:  # no league yet: the page opens on its setup form
+                config = None
+            serve(config, port=args.port, open_browser=not args.no_browser, config_path=_config_path(args))
         elif args.task == "suggestions":
             run_suggestions(args)
         elif args.task == "myteam":

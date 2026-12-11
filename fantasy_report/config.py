@@ -65,6 +65,11 @@ def _keyring():
     return keyring
 
 
+def keyring_available() -> bool:
+    """Is a system password store usable here (keyring installed and not turned off)?"""
+    return _keyring() is not None
+
+
 def keyring_cookies() -> dict[str, str]:
     """The cookies saved in the system's password store, or {} if there are none (or no store)."""
     keyring = _keyring()

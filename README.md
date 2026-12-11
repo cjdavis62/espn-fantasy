@@ -154,8 +154,17 @@ Needs Python 3.11 or newer.
 git clone https://github.com/cjdavis62/espn-fantasy.git
 cd espn-fantasy
 pip install -e .                       # or: pip install -r requirements.txt
-cp league.example.toml league.toml     # then put your league ID in it
+python -m fantasy_report app           # or double-click start.bat
 ```
+
+The first time, the control page opens on a **setup form**: paste your league's
+address from ESPN, add your name, and for a private league your two ESPN cookies
+(the form explains where to find them). It checks everything with ESPN before
+saving `league.toml` and putting the cookies in your system's password store
+(or `ids.txt` if there isn't one).
+
+To set things up by hand instead, copy `league.example.toml` to `league.toml`
+and put your league ID in it.
 
 `pip install -e .` also adds a `fantasy-report` command that works like
 `python -m fantasy_report`. In `league.toml`, set `manager` to your name or

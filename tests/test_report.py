@@ -167,7 +167,15 @@ class ReportTest(unittest.TestCase):
             self.run_cli("app", "--port", "9999", "--no-browser")
         config = serve.call_args.args[0]
         self.assertEqual(config.league_id, LEAGUE_ID)
-        self.assertEqual(serve.call_args.kwargs, {"port": 9999, "open_browser": False})
+        self.assertEqual(serve.call_args.kwargs, {"port": 9999, "open_browser": False,
+                                                  "config_path": self.tmp / "league.toml"})
+
+    def test_app_without_a_league_opens_setup(self):
+        (self.tmp / "league.toml").write_text("", encoding="utf-8")
+        with mock.patch("fantasy_report.app.serve") as serve:
+            self.run_cli("app", "--no-browser")
+        self.assertIsNone(serve.call_args.args[0])
+        self.assertEqual(serve.call_args.kwargs["config_path"], self.tmp / "league.toml")
 
 
 class VersionTest(unittest.TestCase):
