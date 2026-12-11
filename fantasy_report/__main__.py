@@ -32,22 +32,10 @@ if not __package__:
     # make the package importable.
     sys.path.insert(0, str(PROJECT_DIR))
 
-from fantasy_report import charts, nfl, output
+from fantasy_report import output
 from fantasy_report.config import DEFAULT_CONFIG, Config, ConfigError, load_config
-from fantasy_report.espn import EspnClient, EspnError, RosterSpot, Season, to_starters
-from fantasy_report.lineups import best_unrostered, injury_points, lineup_calls, replacement_needs, starter_injuries
-from fantasy_report.schedules import randomize
-from fantasy_report.stats import (
-    PositionTable,
-    add_lineups,
-    assign_positions,
-    consistency,
-    position_table,
-    schedule_strength,
-    schedule_swap,
-    summarize,
-    weekly_scores,
-)
+from fantasy_report.espn import EspnClient, EspnError, Season
+from fantasy_report.report import build_report, positions, read_rosters, write_report
 from fantasy_report.suggestions import waiver_suggestions
 from fantasy_report.text import announce
 from fantasy_report.trades import suggest_trades
@@ -95,34 +83,6 @@ def _weeks(season: Season, week: int | None) -> list[int]:
     return [w for w in completed if w <= last]
 
 
-Rosters = dict[int, dict[int, list[list[RosterSpot]]]]  # week -> team -> one roster per scoring period
-
-
-def _rosters(client: EspnClient, season: Season, weeks: list[int]) -> Rosters:
-    """Every team's whole roster (starters, bench, IR) in each scoring period of each week."""
-    weekly: Rosters = {}
-    for week in weeks:
-        print(f"Reading lineups for week {week}...", flush=True)
-        weekly[week] = {}
-        for period in season.scoring_periods.get(week, [week]):
-            final = period < season.current_period  # finished and not the current period: safe to cache
-            for team_id, spots in client.lineups(week, period, final=final).items():
-                weekly[week].setdefault(team_id, []).append(spots)
-    return weekly
-
-
-def _positions(season: Season, weekly: Rosters) -> PositionTable:
-    """Starter points by position, with the flex counted as the worst extra player."""
-    totals: dict[int, dict[int, dict[str, float]]] = {}
-    for week, teams in weekly.items():
-        totals[week] = {}
-        for team_id, periods in teams.items():
-            for spots in periods:
-                lineup = assign_positions(to_starters({team_id: spots})[team_id], season.lineup_slots)
-                totals[week][team_id] = add_lineups(totals[week].get(team_id, {}), lineup)
-    return position_table(totals)
-
-
 def _client(config: Config, args: argparse.Namespace) -> EspnClient:
     """An ESPN client that keeps finished weeks in out/.cache/espn, unless --refresh."""
     return EspnClient(config, cache=None if args.refresh else config.output_dir / ".cache" / "espn")
@@ -134,76 +94,12 @@ def run_report(args: argparse.Namespace) -> Path:
     print("Reading the league from ESPN...", flush=True)
     season = client.season()
     weeks = _weeks(season, args.week)
-    last = weeks[-1]
-
-    rows = summarize(season.teams, season.games, weeks)
-    labels = {t.team_id: t.label for t in season.teams.values()}
-    rosters = None if args.skip_positions else _rosters(client, season, weeks)
-    table = _positions(season, rosters) if rosters else None
-
-    out = config.output_dir / f"report-week{last}"
-    out.mkdir(parents=True, exist_ok=True)
-    # Remove parts an earlier run made that this run won't replace, so the folder never mixes runs.
-    for name, skipped in (("positions.csv", table is None), ("lineups.csv", rosters is None),
-                          ("lineups.png", rosters is None),
-                          ("schedules.csv", args.simulations <= 0), ("schedules.png", args.simulations <= 0)):
-        if skipped:
-            (out / name).unlink(missing_ok=True)
-    output.write_luck_csv(out / "luck.csv", rows)
-    if table:
-        output.write_positions_csv(out / "positions.csv", table, rows)
-    sections = [output.summary_text(season.league_name, last, rows, table)]
-
-    if args.simulations > 0:
-        print(f"Trying {args.simulations:,} random schedules...", flush=True)
-        if season.seeding_rule != "TOTAL_POINTS_SCORED":
-            print(f"Note: the league breaks ties by {season.seeding_rule}; the randomizer "
-                  "uses total points scored.", flush=True)
-        result = randomize(weekly_scores(season.games, weeks), season.games, weeks,
-                           simulations=args.simulations,
-                           playoff_teams=season.playoff_teams, seed=args.seed)
-        odds = result.odds
-        output.write_schedules_csv(out / "schedules.csv", odds, labels)
-        charts.schedule_chart(out / "schedules.png", season.league_name, last, odds, labels,
-                              args.simulations, season.playoff_teams, result.fit, result.example)
-        sections.append(output.schedules_text(odds, labels, args.simulations, season.playoff_teams,
-                                              result.fit, result.example))
-
-    order = output.standings_order(rows)
-    grid = schedule_swap(season.games, weeks)
-    output.write_swap_csv(out / "swap.csv", grid, order, labels)
-    charts.swap_chart(out / "swap.png", season.league_name, last, grid, order, labels)
-    sections.append(output.swap_text(grid, order, labels))
-
-    strength = schedule_strength(season.games, weeks)
-    output.write_strength_csv(out / "strength.csv", strength, labels)
-    charts.strength_chart(out / "strength.png", season.league_name, last, strength, labels)
-    sections.append(output.strength_text(strength, labels))
-
-    steady = consistency(season.games, weeks)
-    output.write_consistency_csv(out / "consistency.csv", steady, labels)
-    charts.consistency_chart(out / "consistency.png", season.league_name, last, steady, labels)
-    sections.append(output.consistency_text(steady, labels))
-
-    if rosters:
-        calls = lineup_calls(rosters, season.games, season.lineup_slots)
-        print("Reading NFL play-by-play for in-game injuries...", flush=True)
-        periods = sorted({p for w in weeks for p in season.scoring_periods.get(w, [w])})
-        injuries = nfl.season_injuries(config.season, periods, config.output_dir / ".cache" / "nfl")
-        hurt = injury_cost = None
-        if injuries is not None:
-            hurt = starter_injuries(rosters, season.scoring_periods, injuries, season.lineup_slots)
-            print("Reading free agents' scores for weeks with injured starters...", flush=True)
-            top = {(period, pos): client.top_scorers(period, pos) for period, pos in sorted(replacement_needs(hurt))}
-            free_agents = best_unrostered(rosters, season.scoring_periods, top)
-            injury_cost = injury_points(calls, hurt, season.lineup_slots, free_agents)
-        output.write_lineup_calls_csv(out / "lineups.csv", calls, labels, hurt, injury_cost)
-        charts.lineup_calls_chart(out / "lineups.png", season.league_name, last, calls, labels, hurt, injury_cost)
-        sections.append(output.lineup_calls_text(calls, labels, hurt, injury_cost))
-
-    text = "\n\n".join(sections)
-    (out / "summary.txt").write_text(text, encoding="utf-8")
-    charts.weekly_report(out / "report.png", season.league_name, last, rows, table)
+    report = build_report(client, season, weeks, with_rosters=not args.skip_positions,
+                          simulations=args.simulations, seed=args.seed,
+                          nfl_cache=config.output_dir / ".cache" / "nfl",
+                          progress=lambda message: print(message, flush=True))
+    out = config.output_dir / f"report-week{report.last_week}"
+    text = write_report(report, out)
     print(f"\n{text}\n")
     announce(out)
     return out
@@ -218,7 +114,7 @@ def run_suggestions(args: argparse.Namespace) -> Path:
     table = None
     if not args.skip_positions and season.completed_weeks():
         weeks = _weeks(season, args.week)
-        table = _positions(season, _rosters(client, season, weeks))
+        table = positions(season, read_rosters(client, season, weeks))
     print("Reading rosters and free agents...", flush=True)
     rosters = client.rosters(period)
     free_agents = client.free_agents(period)

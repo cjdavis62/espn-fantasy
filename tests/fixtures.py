@@ -154,6 +154,7 @@ class FakeClient:
 
     def __init__(self, config: Config | None = None, league: dict | None = None):
         self.league = league or LEAGUE
+        self.season_year = SEASON
         self.nicknames = config.nicknames if config else {}
         self.calls: list[tuple] = []
 

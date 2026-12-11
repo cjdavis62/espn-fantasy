@@ -16,7 +16,7 @@ from tests.fixtures import LEAGUE, LEAGUE_ID, SEASON, FakeClient, build_league
 
 REPORT_FILES = {"report.png", "schedules.png", "swap.png", "strength.png", "consistency.png", "lineups.png",
                 "luck.csv", "positions.csv", "schedules.csv", "swap.csv", "strength.csv", "consistency.csv",
-                "lineups.csv", "summary.txt"}
+                "lineups.csv", "summary.txt", "analysis.json"}
 
 
 def _starter(team_id: int, slot: str) -> dict:
@@ -66,6 +66,16 @@ class ReportTest(unittest.TestCase):
         for heading in ("Example League: through week 3", "Schedule randomizer", "Schedule swap",
                         "Strength of schedule", "Consistency", "Lineup calls", "Starters hurt during"):
             self.assertIn(heading, summary)
+        analysis = json.loads((folder / "analysis.json").read_text(encoding="utf-8"))
+        self.assertEqual((analysis["version"], analysis["through_week"], analysis["weeks"]), (1, 3, [1, 2, 3]))
+        self.assertEqual(sorted(s["standing"] for s in analysis["summary"]), [1, 2, 3, 4])
+        self.assertEqual(len(analysis["games"]), 6)
+        self.assertEqual(len(analysis["randomizer"]["odds"]), 4)
+        self.assertIn(analysis["randomizer"]["fit"]["verdict"], {"typical", "a bit unusual", "unusual", "very unusual"})
+        self.assertEqual(set(analysis["weekly_scores"]), {"1", "2", "3"})
+        self.assertEqual(len(analysis["lineups"]), 4)
+        self.assertEqual(sum(len(v) for v in analysis["injuries"].values()), 3)
+        self.assertIn("QB", analysis["positions"]["positions"])
         with (folder / "luck.csv").open(encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(len(rows), 4)
@@ -99,6 +109,9 @@ class ReportTest(unittest.TestCase):
         summary = (self.tmp / "out" / "report-week3" / "summary.txt").read_text(encoding="utf-8")
         self.assertIn("Lineup calls", summary)
         self.assertNotIn("Starters hurt during", summary)
+        analysis = json.loads((self.tmp / "out" / "report-week3" / "analysis.json").read_text(encoding="utf-8"))
+        self.assertIsNone(analysis["randomizer"])
+        self.assertIsNone(analysis["injuries"])
 
     def test_other_tiebreaker_is_mentioned(self):
         league = build_league()

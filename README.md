@@ -161,6 +161,7 @@ python -m fantasy_report                      # weekly report, through the last 
 python -m fantasy_report --week 6             # through week 6
 python -m fantasy_report --skip-positions     # faster: skips strength by position and lineup calls
 python -m fantasy_report --simulations 50000  # more random schedules (0 skips the randomizer)
+python -m fantasy_report --refresh           # re-read finished weeks from ESPN (after stat corrections)
 python -m fantasy_report suggestions          # three trade ideas and waiver pickups for every team
 python -m fantasy_report app                  # the control page
 ```
@@ -180,8 +181,13 @@ The weekly report goes to `out/report-week<N>/`:
 | `schedules.csv` | actual, best and worst position, odds, and the share finishing in each spot |
 | `swap.csv`, `strength.csv`, `consistency.csv`, `lineups.csv` | the numbers behind each chart |
 | `summary.txt` | the tables as plain text |
+| `analysis.json` | everything above in one machine-readable file, for other tools and later runs |
 
 Each image covers one topic, so it can be shared on its own.
+
+Finished weeks are saved in `out/.cache/espn/`, so later reports read only the
+new week from ESPN. ESPN sometimes corrects stats a few days after a game; run
+with `--refresh` to read every week again.
 
 Suggestions go to `out/suggestions-week<N>/` (`suggestions.json`, `.csv`,
 `summary.txt`), where N is the upcoming NFL week. The trades are in
@@ -196,7 +202,7 @@ read the same `league.toml` and `ids.txt`.
 | File | Job |
 |---|---|
 | `fantasy_report/config.py` | reads `league.toml` and the login cookies |
-| `fantasy_report/espn.py` | fetches from ESPN and turns the JSON into small data types |
+| `fantasy_report/espn.py` | reads ESPN (with retries and a cache for finished weeks) and turns the JSON into small data types |
 | `fantasy_report/stats.py` | records, luck, points by position (including the flex rule), schedule swap, strength of schedule, consistency |
 | `fantasy_report/schedules.py` | the schedule randomizer |
 | `fantasy_report/lineups.py` | lineup calls (points left on the bench) and starters hurt in game |
@@ -206,6 +212,8 @@ read the same `league.toml` and `ids.txt`.
 | `fantasy_report/charts.py` | the report images |
 | `fantasy_report/output.py` | CSV, JSON and text files |
 | `fantasy_report/app.py` + `web/index.html` | the control page (standard library only) |
+| `fantasy_report/report.py` | builds the weekly report (no files), then writes its folder and `analysis.json` |
+| `fantasy_report/text.py` | wording shared by text and charts, and the line every task ends with |
 | `fantasy_report/__main__.py` | command-line entry point |
 
 `stats.py`, `schedules.py`, `lineups.py`, `suggestions.py` and `trades.py` do no network or file work.
