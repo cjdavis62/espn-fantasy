@@ -190,3 +190,10 @@ class GainTest(unittest.TestCase):
                           "settings": {"scheduleSettings": {"matchupPeriods": {"1": [1], "2": [2, 3]}}}})
         self.assertEqual((s.final_period, s.periods_left), (3, 1))
         self.assertEqual(parse_season({}).periods_left, 1)
+
+
+class OutcomeTest(unittest.TestCase):
+    def test_week_results(self):
+        from fantasy_report.schedules import _outcome
+        self.assertEqual([_outcome(90, 80), _outcome(80, 90), _outcome(85, 85)], [1.0, 0.0, 0.5])
+        self.assertEqual([_outcome(None, 80), _outcome(80, None)], [0.0, 0.0])  # didn't play that week

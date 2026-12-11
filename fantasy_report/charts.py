@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import textwrap
 from pathlib import Path
+from typing import cast
 
 import matplotlib
 
@@ -15,6 +16,7 @@ matplotlib.use("Agg")  # render to files only; no window needed
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
@@ -55,6 +57,11 @@ plt.rcParams.update({
     "ytick.color": INK,
     "xtick.labelcolor": MUTED,
 })
+
+
+def _above(ax: Axes):
+    """A transform 8 points above the axes, for legends that sit over a chart."""
+    return offset_copy(ax.transAxes, cast(Figure, ax.figure), y=8, units="points")
 
 
 def _heading(ax: Axes, title: str, subtitle: str, height: float) -> None:
@@ -121,7 +128,7 @@ def luck_chart(ax: Axes, rows: list[TeamSummary]) -> None:
             Line2D([], [], marker="o", linestyle="", color=DOWN, markersize=8, label="Actual, unluckier"),
         ],
         loc="lower left", bbox_to_anchor=(0, 1),
-        bbox_transform=offset_copy(ax.transAxes, ax.figure, y=8, units="points"), ncol=3, frameon=False,
+        bbox_transform=_above(ax), ncol=3, frameon=False,
         fontsize=8.5, handletextpad=0.3, columnspacing=1.2, borderaxespad=0,
     )
 
@@ -226,7 +233,7 @@ def schedule_chart(path: Path, league_name: str, last_week: int, odds: list[Sche
     extra = (0.95 if fit else 0.0) + below  # room for the notes under the heatmap
     height = base + extra
     fig = plt.figure(figsize=(14, height), dpi=160)
-    ax = fig.add_axes([0.1, (0.06 * base + extra) / height, 0.56, (0.86 * base - 1.5) / height])
+    ax = fig.add_axes((0.1, (0.06 * base + extra) / height, 0.56, (0.86 * base - 1.5) / height))
     grid = [o.distribution for o in odds]
     ax.imshow(grid, cmap=SEQUENTIAL, vmin=0, vmax=max(max(r) for r in grid), aspect="auto")
     top = max(max(r) for r in grid)
@@ -299,7 +306,7 @@ def schedule_chart(path: Path, league_name: str, last_week: int, odds: list[Sche
 def weekly_report(path: Path, league_name: str, last_week: int,
                   rows: list[TeamSummary], table: PositionTable | None) -> Path:
     """All panels in one image, sized to share in a group chat."""
-    has_positions = table is not None and table.averages
+    has_positions = bool(table is not None and table.averages)
     fig = plt.figure(figsize=(14, 14 if has_positions else 7.5), dpi=160)
     grid = fig.add_gridspec(
         2 if has_positions else 1, 2,
@@ -309,7 +316,7 @@ def weekly_report(path: Path, league_name: str, last_week: int,
     )
     luck_chart(fig.add_subplot(grid[0, 0]), rows)
     scoring_chart(fig.add_subplot(grid[0, 1]), rows)
-    if has_positions:
+    if table is not None and has_positions:
         position_chart(fig.add_subplot(grid[1, :]), table, rows)
 
     fig.text(0.075, 0.968 if has_positions else 0.94, league_name, fontsize=20, fontweight="bold")
@@ -329,7 +336,7 @@ def _panel(n: int, width: float = 12, top: float = 2.1, bottom: float = 1.0, rig
     `top` and `bottom` are inches kept free for the titles and the footnote."""
     height = top + bottom + 0.42 * n
     fig = plt.figure(figsize=(width, height), dpi=160)
-    ax = fig.add_axes([0.13, bottom / height, right, 1 - (top + bottom) / height])
+    ax = fig.add_axes((0.13, bottom / height, right, 1 - (top + bottom) / height))
     return fig, ax, height
 
 
@@ -361,7 +368,7 @@ def _columns(ax: Axes, n: int, columns: list[tuple[float, str]], rows: list[list
 
 def _legend(ax: Axes, handles: list) -> None:
     ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0, 1),
-              bbox_transform=offset_copy(ax.transAxes, ax.figure, y=8, units="points"), ncol=len(handles),
+              bbox_transform=_above(ax), ncol=len(handles),
               frameon=False, fontsize=8.5, handletextpad=0.4, columnspacing=1.4, borderaxespad=0)
 
 
@@ -375,9 +382,12 @@ def lineup_calls_chart(path: Path, league_name: str, last_week: int, calls: list
     split = hurt is not None and injuries is not None
     fig, ax, height = _panel(n, top=2.3 if split else 2.0, bottom=(2.2 if split else 1.85) if hurt is not None else 1.3,
                              right=0.5 if hurt is not None else 0.56)
-    cost = {c.team_id: (injuries or {}).get(c.team_id) if split else None for c in calls}
-    calls_left = {t: c.left - (cost[t].from_bench if cost[t] else 0.0) for t, c in ((c.team_id, c) for c in calls)}
-    lost = {t: cost[t].lost if cost[t] else 0.0 for t in cost}
+    calls_left: dict[int, float] = {}
+    lost: dict[int, float] = {}
+    for c in calls:
+        cost = (injuries or {}).get(c.team_id) if split else None
+        calls_left[c.team_id] = c.left - (cost.from_bench if cost else 0.0)
+        lost[c.team_id] = cost.lost if cost else 0.0
     def total(c: LineupCalls) -> float:
         return calls_left[c.team_id] + lost[c.team_id]
 
@@ -439,7 +449,7 @@ def swap_chart(path: Path, league_name: str, last_week: int, grid: dict[int, dic
     n = len(order)
     height = 2.5 + 0.75 + 0.5 * n
     fig = plt.figure(figsize=(max(12, 1.0 * n + 3), height), dpi=160)
-    ax = fig.add_axes([0.13, 0.75 / height, 0.84, 1 - 3.25 / height])
+    ax = fig.add_axes((0.13, 0.75 / height, 0.84, 1 - 3.25 / height))
     def wins(r: Record) -> float:
         return r.wins + 0.5 * r.ties
 

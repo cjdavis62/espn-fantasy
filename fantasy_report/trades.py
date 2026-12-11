@@ -112,7 +112,7 @@ def suggest_trades(rosters: dict[int, list[Player]], free_agents: list[Player],
         return [[p] for p in players] + [list(c) for c in combinations(players, 2)]
 
     found: list[Trade] = []
-    pairs = combinations(sorted(rosters), 2)
+    pairs: list[tuple[int, int]] = list(combinations(sorted(rosters), 2))
     if team is not None:
         pairs = [(team, other) for other in sorted(rosters) if other != team]
     for a, b in pairs:

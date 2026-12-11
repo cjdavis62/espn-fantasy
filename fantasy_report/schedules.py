@@ -131,6 +131,13 @@ def _fit(counts: list[list[int]], draws: list[list[int]], actual: list[int],
     )
 
 
+def _outcome(mine: float | None, theirs: float | None) -> float:
+    """What a team earns against another in one week: 1 win, 0.5 tie, 0 loss (0 if either didn't play)."""
+    if mine is None or theirs is None:
+        return 0.0
+    return 1.0 if mine > theirs else 0.5 if mine == theirs else 0.0
+
+
 class _League:
     """Weekly scores as plain lists, indexed by team position in `ids`, for speed."""
 
@@ -145,18 +152,13 @@ class _League:
         self.points = [0.0] * n
         self.scores: list[list[float | None]] = []  # scores[w][i]: team i's points in week w
         for w in self.weeks:
-            week = [None] * n
+            week: list[float | None] = [None] * n
             for t, p in scores[w].items():
                 week[index[t]] = p
                 self.points[index[t]] += p
             self.scores.append(week)
             self.players.append([i for i in range(n) if week[i] is not None])
-            self.result.append([
-                [0.0 if week[i] is None or week[j] is None else
-                 1.0 if week[i] > week[j] else 0.5 if week[i] == week[j] else 0.0
-                 for j in range(n)]
-                for i in range(n)
-            ])
+            self.result.append([[_outcome(week[i], week[j]) for j in range(n)] for i in range(n)])
         self.index = index
 
     def ranks(self, wins: list[float]) -> list[int]:
@@ -282,7 +284,8 @@ def _search(league: _League, maker: _Shuffle, t: int, direction: int, target: in
             rng: random.Random, restarts: int, steps: int) -> tuple[int, list[int]]:
     """Hill-climb schedules to move team t as high (or low) as possible.
     Returns its best position and the schedule (team-to-slot permutation) that gives it."""
-    best_rank, best_state = None, None
+    best_rank: int | None = None
+    best_state: list[int] | None = None
     for _ in range(restarts):
         state = maker.draw(rng)
         cost = _cost(league, league.wins_for(maker.schedule(state)), t, direction)
@@ -298,6 +301,7 @@ def _search(league: _League, maker: _Shuffle, t: int, direction: int, target: in
             best_rank, best_state = rank, state
         if best_rank == target:
             break
+    assert best_rank is not None and best_state is not None, "restarts must be at least 1"
     return best_rank, best_state
 
 
@@ -379,7 +383,9 @@ def randomize(scores: dict[int, dict[int, float]], games: list[Game], weeks: lis
     if contenders:
         # Least likely first place; on a tie, the team standing lowest in the real standings.
         t = min(contenders, key=lambda t: (out[t].distribution[0], -out[t].actual_rank))
-        example = _example(league, maker, t, best_perm[t], actual[t] + 1, out[t].distribution[0])
+        perm = best_perm[t]
+        assert perm is not None  # every team's best spot comes with the schedule that gives it
+        example = _example(league, maker, t, perm, actual[t] + 1, out[t].distribution[0])
     return Randomizer(sorted(out, key=lambda o: o.actual_rank),
                       _fit(counts, draws, actual, league.ids), example)
 

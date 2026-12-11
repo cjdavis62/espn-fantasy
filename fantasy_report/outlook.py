@@ -120,10 +120,11 @@ def playoff_outlook(games: list[Game], played: list[int], last_regular_week: int
 
     weeks_left = sorted(remaining)
     # Next week's head-to-head games: each team's own game and the ones it roots in.
-    next_games = [(h, a) for h, a in remaining[weeks_left[0]] if a is not None] if weeks_left else []
+    next_games: list[tuple[int, int]] = ([(h, a) for h, a in remaining[weeks_left[0]] if a is not None]
+                                         if weeks_left else [])
     next_game: dict[int, int | None] = {t: None for t in teams}
-    for home, away in next_games:
-        next_game[home], next_game[away] = away, home
+    for h, a in next_games:
+        next_game[h], next_game[a] = a, h
 
     n = len(teams)
     finish = {t: [0] * n for t in teams}

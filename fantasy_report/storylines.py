@@ -119,6 +119,7 @@ def power_rankings(games: list[Game], weeks: list[int]) -> list[PowerRow]:
         wins: dict[int, float] = defaultdict(float)
         played: dict[int, int] = defaultdict(int)
         for g in _played(games, upto):
+            assert g.away_id is not None  # _played leaves out byes
             sides = ((g.home_id, g.home_points, g.away_points), (g.away_id, g.away_points, g.home_points))
             for t, mine, theirs in sides:
                 wins[t] += 1.0 if mine > theirs else 0.5 if mine == theirs else 0.0
@@ -176,6 +177,7 @@ def close_games(games: list[Game], weeks: list[int], margin: float = CLOSE_MARGI
     for g in _played(games, weeks):
         if g.home_points == g.away_points or abs(g.home_points - g.away_points) >= margin:
             continue
+        assert g.away_id is not None  # _played leaves out byes
         winner, loser = (g.home_id, g.away_id) if g.home_points > g.away_points else (g.away_id, g.home_id)
         wins[winner] += 1
         losses[loser] += 1

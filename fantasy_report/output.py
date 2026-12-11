@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import json
 from pathlib import Path
+from typing import Any
 
 from .espn import Player, Team
 from .lineups import InjuryCost, LineupCalls, StarterInjury, describe
@@ -49,7 +50,7 @@ def write_positions_csv(path: Path, table: PositionTable, rows: list[TeamSummary
         tid = r.team.team_id
         if tid not in table.averages:
             continue
-        line = [r.team.label, r.team.name]
+        line: list[str | float] = [r.team.label, r.team.name]
         for p in table.positions:
             line += [round(table.averages[tid][p], 2), round(table.vs_league(tid, p), 2),
                      table.rank(tid, p)]
@@ -164,8 +165,10 @@ def schedules_text(odds: list[ScheduleOdds], labels: dict[int, str], simulations
 
 
 def _player_json(p: Player | None) -> dict | None:
-    if p is None:
-        return None
+    return None if p is None else _player_dict(p)
+
+
+def _player_dict(p: Player) -> dict:
     return {"name": p.name, "position": p.position, "slot": p.slot,
             "projected": None if p.projected is None else round(p.projected, 2),
             "average": None if p.average is None else round(p.average, 2),
@@ -177,7 +180,7 @@ def write_suggestions(folder: Path, league_name: str, period: int,
                       trades: list[Trade] | None = None, periods_left: int = 1) -> str:
     """suggestions.json (for the web page), suggestions.csv and summary.txt. Returns the text."""
     labels = {tid: t.label for tid, t in teams.items()}
-    data = {
+    data: dict[str, Any] = {
         "league": league_name, "week": period, "periods_left": periods_left,
         "trades": trades_json(trades or [], labels),
         "teams": [{
@@ -370,8 +373,8 @@ def consistency_text(rows: list[Consistency], labels: dict[int, str]) -> str:
 def _trade_side_json(side: Side, labels: dict[int, str]) -> dict:
     return {
         "team": labels[side.team_id],
-        "gets": [{**_player_json(p), "value": round(trade_value(p), 1)} for p in side.gets],
-        "gives": [{**_player_json(p), "value": round(trade_value(p), 1)} for p in side.gives],
+        "gets": [{**_player_dict(p), "value": round(trade_value(p), 1)} for p in side.gets],
+        "gives": [{**_player_dict(p), "value": round(trade_value(p), 1)} for p in side.gives],
         "gain": side.gain,
         "by_position": {k: v for k, v in sorted(side.by_position.items(), key=lambda kv: -kv[1])},
         "drop": _player_json(side.drop),
@@ -414,13 +417,17 @@ def outlook_status(t: TeamOutlook) -> str:
     return ""
 
 
+def _label(labels: dict[int, str], team_id: int | None) -> str:
+    return "-" if team_id is None else labels[team_id]
+
+
 def write_outlook_csv(path: Path, outlook: Outlook, labels: dict[int, str]) -> None:
     n = len(outlook.teams)
     _write_csv(path, ["team", "wins", "points", "projected_wins", "playoff_pct", "first_pct", "next_opponent",
                       "playoff_pct_if_win", "playoff_pct_if_lose", "status"]
                + [f"finish_{k}_pct" for k in range(1, n + 1)], [
         [labels[t.team_id], t.wins, t.points, t.projected_wins, round(100 * t.playoff_odds, 1),
-         round(100 * t.first_odds, 1), labels.get(t.next_opponent, ""),
+         round(100 * t.first_odds, 1), "" if t.next_opponent is None else labels[t.next_opponent],
          "" if t.if_win is None else round(100 * t.if_win, 1), "" if t.if_lose is None else round(100 * t.if_lose, 1),
          outlook_status(t)] + [round(100 * p, 2) for p in t.finish]
         for t in outlook.teams
@@ -440,7 +447,7 @@ def outlook_text(outlook: Outlook, labels: dict[int, str]) -> str:
                  f"{'Next':<{width}}{'If win':>7}{'If lose':>9}   Status")
     for t in outlook.teams:
         lines.append(f"{labels[t.team_id]:<{width}}{t.wins:>6g}{t.projected_wins:>7.1f}{percent(t.playoff_odds):>10}"
-                     f"{percent(t.first_odds):>7}   {labels.get(t.next_opponent, '-'):<{width}}"
+                     f"{percent(t.first_odds):>7}   {_label(labels, t.next_opponent):<{width}}"
                      f"{percent(t.if_win):>7}{percent(t.if_lose):>9}   {outlook_status(t)}")
     lines += ["", "Each simulation plays the real remaining schedule. Scores are drawn around each team's average "
                   "so far, pulled 30% toward the league average. Standings: wins, then points scored.",
@@ -494,7 +501,7 @@ def myteam_json(mt: MyTeam, labels: dict[int, str]) -> dict:
         "team_id": mt.team.team_id, "team": mt.team.label, "team_name": mt.team.name, "week": mt.week,
         "projection": mt.projection, "current_projection": mt.current_projection,
         # slot: where the best lineup puts the player; current_slot: where ESPN has them now
-        "lineup": [{**_player_json(p), "slot": slot, "current_slot": p.slot} for slot, p in mt.lineup],
+        "lineup": [{**_player_dict(p), "slot": slot, "current_slot": p.slot} for slot, p in mt.lineup],
         "changes": [{"start": _player_json(c.start), "sit": _player_json(c.sit), "gain": c.gain} for c in mt.changes],
         "warnings": mt.warnings,
         "matchup": None if mt.matchup is None else {

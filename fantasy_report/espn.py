@@ -432,7 +432,7 @@ def _player(player: dict, period: int, season: int, slot_id: int | None,
     return Player(
         player_id=player.get("id", 0),
         name=player.get("fullName", ""),
-        position=POSITIONS.get(player.get("defaultPositionId"), "?"),
+        position=POSITIONS.get(player.get("defaultPositionId", 0), "?"),
         slot=slot,
         projected=week_points(player, period, PROJECTED_SOURCE),
         average=_season_average(player, season),

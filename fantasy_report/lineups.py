@@ -103,7 +103,8 @@ def lineup_calls(weekly: dict[int, dict[int, list[list[RosterSpot]]]], games: li
     for week, teams in sorted(weekly.items()):
         for team_id, periods in teams.items():
             actual = optimal = 0.0
-            started, benched = [], []
+            started: list[RosterSpot] = []
+            benched: list[RosterSpot] = []
             for spots in periods:
                 a, o, s, b = period_call(spots, slot_counts)
                 actual, optimal, started, benched = actual + a, optimal + o, started + s, benched + b

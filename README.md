@@ -254,7 +254,7 @@ python -m coverage run -m unittest discover -s tests -t . && python -m coverage 
 ```
 
 The tests cover every line and every branch, and `coverage report` fails below
-100%. They never touch the network or a real league: ESPN and the NFL site are
+100%. `ruff check .` (lint) and `mypy` (types) must also pass. They never touch the network or a real league: ESPN and the NFL site are
 replaced by a small made-up league in `tests/fixtures.py`, and the control
 page's tests run its server on a free local port.
 

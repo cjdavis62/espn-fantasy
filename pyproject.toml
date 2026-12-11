@@ -18,7 +18,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["coverage[toml]>=7.4"]
+dev = ["coverage[toml]>=7.4", "mypy>=1.10", "ruff>=0.5"]
 
 [project.scripts]
 fantasy-report = "fantasy_report.__main__:main"
@@ -58,3 +58,9 @@ select = ["E", "F", "W", "I", "B", "UP"]
 # These make the package importable when run as a file, before importing it.
 "fantasy_report/__main__.py" = ["E402"]
 "fantasy_report/app.py" = ["E402"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["fantasy_report", "fetch_league.py", "fetch_overview.py", "fetch_weekly.py", "digest.py"]
+warn_unused_ignores = true
+warn_redundant_casts = true

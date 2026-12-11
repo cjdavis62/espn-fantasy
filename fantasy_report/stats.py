@@ -161,7 +161,7 @@ def assign_positions(starters: list[Starter], slot_counts: dict[str, int]) -> di
         else:
             totals[s.slot] += s.points
 
-    leftovers = []
+    leftovers: list[tuple[str, float]] = []
     for position, points in pools.items():
         points.sort(reverse=True)
         keep = slot_counts.get(position, 0)
@@ -171,11 +171,11 @@ def assign_positions(starters: list[Starter], slot_counts: dict[str, int]) -> di
     # Most restrictive flex slot first (RB/WR before FLEX before OP), so each
     # leftover lands in a slot that could actually hold it.
     open_slots = sorted(used_flex or ["FLEX"], key=lambda s: len(FLEX_SLOTS[s]))
-    for position, points in sorted(leftovers, key=lambda x: x[1]):
+    for position, score in sorted(leftovers, key=lambda x: x[1]):
         slot = next((s for s in open_slots if position in FLEX_SLOTS[s]), None)
         if slot is not None:
             open_slots.remove(slot)
-        totals[slot or "FLEX"] += points
+        totals[slot or "FLEX"] += score
     for slot in league_flex:
         totals.setdefault(slot, 0.0)
     return dict(totals)
@@ -288,8 +288,8 @@ def schedule_strength(games: list[Game], weeks: list[int]) -> list[ScheduleStren
     scores = weekly_scores(games, weeks)
     opp = _opponents(games, weeks)
     played: dict[int, list[float]] = defaultdict(list)
-    for week in scores.values():
-        for team_id, points in week.items():
+    for week_scores in scores.values():
+        for team_id, points in week_scores.items():
             played[team_id].append(points)
     avg = {t: mean(p) for t, p in played.items()}
     league_avg = mean(p for points in played.values() for p in points)
