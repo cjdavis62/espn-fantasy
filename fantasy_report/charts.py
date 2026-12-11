@@ -24,6 +24,7 @@ from .lineups import InjuryCost, LineupCalls, StarterInjury, describe
 from .outlook import Outlook
 from .schedules import ExampleSeason, ScheduleOdds, StandingsFit
 from .stats import Consistency, PositionTable, Record, ScheduleStrength, TeamSummary
+from .storylines import Storylines
 from .text import example_games, example_headline, example_runner_up, ordinal, percent
 
 # Palette (light surface)
@@ -574,3 +575,33 @@ def outlook_chart(path: Path, league_name: str, last_week: int, outlook: Outlook
                  "Scores are drawn around each team's average so far, pulled 30% toward the league average. "
                  "Standings: wins, then points scored. Teams in current standings order.")
 
+
+
+TEAM_COLORS = ["#2a78d6", "#e34948", "#2f9e5b", "#b26a00", "#7b4fd0", "#0f8f9e", "#c2417d", "#6b7c1f",
+               "#d97706", "#4b5563", "#1d4ed8", "#9f1239", "#047857", "#7c2d12"]
+
+
+def power_chart(path: Path, league_name: str, last_week: int, story: Storylines, labels: dict[int, str]) -> Path:
+    """Bump chart: each team's power rank as of every week, current ranking labelled on the right."""
+    weeks = sorted(story.history)
+    n = len(story.power)
+    fig, ax, height = _panel(n, top=2.3, right=0.62)
+    for k, row in enumerate(sorted(story.power, key=lambda r: r.team_id)):
+        color = TEAM_COLORS[k % len(TEAM_COLORS)]
+        ranks = [story.history[w].get(row.team_id) for w in weeks]
+        points = [(w, r) for w, r in zip(weeks, ranks, strict=True) if r is not None]
+        ax.plot([w for w, _ in points], [r for _, r in points], color=color, linewidth=2.2, marker="o",
+                markersize=4, zorder=2)
+        move = "" if row.move == 0 else f"  {'▲' if row.move > 0 else '▼'}{abs(row.move)}"
+        ax.text(weeks[-1] + 0.25, row.rank, f"{row.rank}. {labels[row.team_id]}{move}", va="center", fontsize=10,
+                color=color, fontweight="semibold")
+    ax.set_ylim(n + 0.6, 0.4)
+    ax.set_xlim(weeks[0] - 0.3, weeks[-1] + 0.3)
+    ax.set_xticks(weeks, [f"Wk {w}" for w in weeks])
+    ax.set_yticks(range(1, n + 1), [ordinal(k) for k in range(1, n + 1)])
+    _style(ax)
+    ax.grid(axis="y", color=GRID, linewidth=0.6)
+    _heading(ax, "Power rankings, week by week",
+             "50% season all-play, 30% all-play over the last 3 weeks, 20% record. ▲▼: places moved this week.", 14)
+    return _save(fig, path, league_name, last_week, height,
+                 "All-play: a team's score compared with every other team's each week, so schedule luck doesn't count.")

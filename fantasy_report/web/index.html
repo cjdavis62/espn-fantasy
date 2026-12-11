@@ -404,13 +404,14 @@ function renderList(selected) {
 const CHARTS = {
   report: "Schedule luck, points per game and strength by position for every team",
   outlook: "Playoff odds now, and after a win or a loss next week",
+  power: "Power rankings: each team's rank as of every week",
   schedules: "Schedule randomizer: how often each team finishes in each place with other schedules",
   swap: "Schedule swap: each team's record with every other team's schedule",
   strength: "Strength of schedule: points opponents scored against each team",
   consistency: "Consistency: every weekly score, steadiest team first",
   lineups: "Lineup calls: points left on the bench and lost to injuries",
 };
-const SECTION_NAMES = { report: "Overview", outlook: "Playoff outlook", schedules: "Schedule randomizer", swap: "Schedule swap",
+const SECTION_NAMES = { report: "Overview", outlook: "Playoff outlook", power: "Power rankings", schedules: "Schedule randomizer", swap: "Schedule swap",
   strength: "Strength of schedule", consistency: "Consistency", lineups: "Lineup calls", summary: "Summary (text)", analysis: "All data (JSON)" };
 
 // Headline facts from analysis.json, shown above a weekly report.
@@ -430,6 +431,19 @@ function glance(a) {
     if (clinched.length) facts.push(`<li><strong>Clinched:</strong> ${clinched.map(esc).join(", ")}.</li>`);
     if (open.length) facts.push(`<li><strong>Still racing:</strong> ${open.map((t) => `${esc(name[t.team_id])} ${pct(t.playoff_odds)}`).join(", ")}.</li>`);
   }
+  const s = a.storylines;
+  if (s && s.power.length) {
+    const moves = [...s.power].sort((x, y) => y.move - x.move);
+    let line = `<strong>Power #1:</strong> ${esc(name[s.power[0].team_id])}`;
+    if (moves[0].move > 0) line += `; biggest riser ${esc(name[moves[0].team_id])} (up ${moves[0].move})`;
+    const faller = moves[moves.length - 1];
+    if (faller.move < 0) line += `; biggest faller ${esc(name[faller.team_id])} (down ${-faller.move})`;
+    facts.push(`<li>${line}.</li>`);
+    if (s.close_games.length) {
+      const c = s.close_games[0];
+      facts.push(`<li><strong>Clutch:</strong> ${esc(name[c.team_id])} is ${c.wins}-${c.losses} in close games.</li>`);
+    }
+  }
   if (a.randomizer && a.randomizer.fit) facts.push(`<li><strong>Standings:</strong> ${esc(a.randomizer.fit.verdict)} for random schedules (p = ${a.randomizer.fit.p_value.toFixed(2)}).</li>`);
   return `<section class="glance" aria-label="At a glance"><h3>At a glance</h3><ul>${facts.join("")}</ul></section>`;
 }
@@ -448,7 +462,7 @@ async function showReports(name) {
   const base = item.folder ? [item.name] : [];
   const files = item.files;
   // Images first, in reading order; then text, tables and JSON.
-  const IMAGES = ["report", "outlook", "schedules", "swap", "strength", "consistency", "lineups"];
+  const IMAGES = ["report", "outlook", "power", "schedules", "swap", "strength", "consistency", "lineups"];
   const stemOf = (f) => f.name.slice(0, f.name.lastIndexOf("."));
   const order = (f) => {
     const ext = f.name.slice(f.name.lastIndexOf("."));
@@ -548,7 +562,8 @@ function wireSort(root) {
 }
 
 /* ---------- my team ---------- */
-const pct = (v) => v === null || v === undefined ? "–" : v > 0 && v < 0.005 ? "<1%" : v >= 0.995 && v < 1 ? ">99%" : `${Math.round(v * 100)}%`;
+// Escaped for HTML ("<1%" would otherwise start a tag).
+const pct = (v) => esc(v === null || v === undefined ? "–" : v > 0 && v < 0.005 ? "<1%" : v >= 0.995 && v < 1 ? ">99%" : `${Math.round(v * 100)}%`);
 const playerLine = (p) => `<strong>${esc(p.name)}</strong> <span class="note">${esc(p.position)}${p.projected === null ? "" : ` · ${fmt(p.projected)} proj`}</span>${p.injury && p.injury !== "ACTIVE" ? `<span class="badge">${esc(p.injury)}</span>` : ""}`;
 
 async function showMyTeam() {

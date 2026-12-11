@@ -43,6 +43,7 @@ from .stats import (
     summarize,
     weekly_scores,
 )
+from .storylines import Storylines, storylines
 
 ANALYSIS_VERSION = 1
 
@@ -62,6 +63,7 @@ class WeeklyReport:
     strength: list[ScheduleStrength]
     steady: list[Consistency]
     outlook: Outlook
+    story: Storylines
     calls: list[LineupCalls] | None = None
     hurt: dict[int, list[StarterInjury]] | None = None
     injury_cost: dict[int, InjuryCost] | None = None
@@ -126,6 +128,7 @@ def build_report(client: EspnClient, season: Season, weeks: list[int], *, with_r
         strength=schedule_strength(season.games, weeks), steady=consistency(season.games, weeks),
         outlook=playoff_outlook(season.games, weeks, season.regular_season_weeks, season.playoff_teams,
                                 simulations=outlook_simulations, seed=seed),
+        story=storylines(season.games, weeks, rosters),
     )
     if rosters:
         report.calls = lineup_calls(rosters, season.games, season.lineup_slots)
@@ -170,6 +173,10 @@ def write_report(report: WeeklyReport, out: Path) -> str:
     output.write_outlook_csv(out / "outlook.csv", report.outlook, labels)
     charts.outlook_chart(out / "outlook.png", name, last, report.outlook, labels)
     sections.append(output.outlook_text(report.outlook, labels))
+
+    output.write_power_csv(out / "power.csv", report.story, labels)
+    charts.power_chart(out / "power.png", name, last, report.story, labels)
+    sections.append(output.storylines_text(report.story, labels))
 
     output.write_swap_csv(out / "swap.csv", report.swap, report.order, labels)
     charts.swap_chart(out / "swap.png", name, last, report.swap, report.order, labels)
@@ -236,6 +243,15 @@ def analysis_json(report: WeeklyReport) -> dict:
             "playoff_teams": report.outlook.playoff_teams,
             "teams": [{**asdict(t), "status": output.outlook_status(t), "path": output.path_text(t, report.labels)}
                       for t in report.outlook.teams],
+        },
+        "storylines": {
+            "power": [{**asdict(r), "move": r.move} for r in report.story.power],
+            "history": {str(w): {str(t): r for t, r in ranks.items()} for w, ranks in report.story.history.items()},
+            "records": None if report.story.records is None else asdict(report.story.records),
+            "close_games": [asdict(c) for c in report.story.close],
+            "players_of_week": [asdict(p) for p in report.story.players_of_week],
+            "hot": [asdict(p) for p in report.story.hot],
+            "cold": [asdict(p) for p in report.story.cold],
         },
         "swap": {str(a): {str(b): _record(r) for b, r in row.items()} for a, row in report.swap.items()},
         "strength": [{**asdict(s), "faced_vs_league": round(s.faced_vs_league, 2)} for s in report.strength],

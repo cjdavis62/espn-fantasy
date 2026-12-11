@@ -16,7 +16,8 @@ from tests.fixtures import LEAGUE, LEAGUE_ID, SEASON, FakeClient, build_league
 
 REPORT_FILES = {"report.png", "schedules.png", "swap.png", "strength.png", "consistency.png", "lineups.png",
                 "luck.csv", "positions.csv", "schedules.csv", "swap.csv", "strength.csv", "consistency.csv",
-                "lineups.csv", "summary.txt", "analysis.json", "outlook.csv", "outlook.png"}
+                "lineups.csv", "summary.txt", "analysis.json", "outlook.csv", "outlook.png",
+                "power.csv", "power.png"}
 
 
 def _starter(team_id: int, slot: str) -> dict:
@@ -79,6 +80,9 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(analysis["outlook"]["weeks_left"], [4])
         self.assertAlmostEqual(sum(t["playoff_odds"] for t in analysis["outlook"]["teams"]), 2.0)
         self.assertIn("Playoff outlook", summary)
+        self.assertEqual(len(analysis["storylines"]["power"]), 4)
+        self.assertEqual(len(analysis["storylines"]["players_of_week"]), 3)
+        self.assertIn("Storylines", summary)
         with (folder / "luck.csv").open(encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(len(rows), 4)
