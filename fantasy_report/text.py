@@ -19,6 +19,17 @@ def ordinal(n: int) -> str:
     return f"{n}{suffix}"
 
 
+def percent(value: float | None) -> str:
+    """A share as a whole percent, with "<1%" and ">99%" for odds that would round away; "-" for none."""
+    if value is None:
+        return "-"
+    if 0 < value < 0.005:
+        return "<1%"
+    if 0.995 <= value < 1:
+        return ">99%"
+    return f"{value:.0%}"
+
+
 def example_headline(example: ExampleSeason, labels: dict[int, str]) -> str:
     """One sentence: who has the least likely path to first place, and how likely it is."""
     share = example.share

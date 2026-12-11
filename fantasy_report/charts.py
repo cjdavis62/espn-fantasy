@@ -21,9 +21,10 @@ from matplotlib.ticker import PercentFormatter
 from matplotlib.transforms import offset_copy
 
 from .lineups import InjuryCost, LineupCalls, StarterInjury, describe
+from .outlook import Outlook
 from .schedules import ExampleSeason, ScheduleOdds, StandingsFit
 from .stats import Consistency, PositionTable, Record, ScheduleStrength, TeamSummary
-from .text import example_games, example_headline, example_runner_up, ordinal
+from .text import example_games, example_headline, example_runner_up, ordinal, percent
 
 # Palette (light surface)
 SURFACE = "#fcfcfb"
@@ -534,3 +535,42 @@ def consistency_chart(path: Path, league_name: str, last_week: int, rows: list[C
     ])
     return _save(fig, path, league_name, last_week, height,
                  f"With {len(rows[0].scores)} weeks played, one unusual week moves the spread a lot.")
+
+
+def outlook_chart(path: Path, league_name: str, last_week: int, outlook: Outlook, labels: dict[int, str]) -> Path:
+    """Bars: each team's playoff odds now, with its odds after a win (dot) and a loss (ring) next week."""
+    teams = outlook.teams
+    n = len(teams)
+    fig, ax, height = _panel(n, top=2.3, right=0.5)
+    y = [n - 1 - i for i in range(n)]
+    odds = [t.playoff_odds for t in teams]
+    ax.barh(y, odds, height=0.55, color=[UP if o >= 0.5 else DOWN for o in odds], alpha=0.85, zorder=2)
+    for yy, t in zip(y, teams, strict=True):
+        if t.if_win is not None and t.if_lose is not None and t.if_win != t.if_lose:
+            ax.plot([t.if_lose, t.if_win], [yy, yy], color=INK_2, linewidth=1.2, zorder=3)
+            ax.scatter(t.if_lose, yy, s=46, facecolor=SURFACE, edgecolor=INK_2, linewidth=1.5, zorder=4)
+            ax.scatter(t.if_win, yy, s=46, color=INK_2, zorder=4)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(-0.6, n - 0.2)
+    ax.set_yticks(y, [labels[t.team_id] for t in teams])
+    ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    _style(ax)
+    _columns(ax, n, [(1.13, "Playoffs"), (1.25, "Proj.\nwins"), (1.37, "First"), (1.62, "Next game")],
+             [[percent(t.playoff_odds), f"{t.projected_wins:.1f}", percent(t.first_odds),
+               f"v {labels[t.next_opponent]}" if t.next_opponent is not None else "-"] for t in teams])
+    weeks = outlook.weeks_left
+    if weeks:
+        span = f"week {weeks[0]}" if len(weeks) == 1 else f"weeks {weeks[0]}-{weeks[-1]}"
+        subtitle = (f"{outlook.simulations:,} simulations of {span}; top {outlook.playoff_teams or n} make it. "
+                    "Dot: odds after a win next week; ring: after a loss.")
+    else:
+        subtitle = "The regular season is over: final standings."
+    _heading(ax, "Playoff outlook", subtitle, 34)
+    _legend(ax, [Patch(color=UP, label="Likely in (50%+)"), Patch(color=DOWN, label="Likely out"),
+                 Line2D([], [], marker="o", linestyle="", color=INK_2, markersize=7, label="If they win next"),
+                 Line2D([], [], marker="o", linestyle="", markerfacecolor=SURFACE, markeredgecolor=INK_2,
+                        markersize=7, label="If they lose next")])
+    return _save(fig, path, league_name, last_week, height,
+                 "Scores are drawn around each team's average so far, pulled 30% toward the league average. "
+                 "Standings: wins, then points scored. Teams in current standings order.")
+

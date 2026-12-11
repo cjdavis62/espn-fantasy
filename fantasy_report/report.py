@@ -26,6 +26,7 @@ from .lineups import (
     replacement_needs,
     starter_injuries,
 )
+from .outlook import Outlook, playoff_outlook
 from .schedules import Randomizer, randomize
 from .stats import (
     Consistency,
@@ -60,6 +61,7 @@ class WeeklyReport:
     order: list[int]
     strength: list[ScheduleStrength]
     steady: list[Consistency]
+    outlook: Outlook
     calls: list[LineupCalls] | None = None
     hurt: dict[int, list[StarterInjury]] | None = None
     injury_cost: dict[int, InjuryCost] | None = None
@@ -100,7 +102,8 @@ def positions(season: Season, weekly: Rosters) -> PositionTable:
 
 
 def build_report(client: EspnClient, season: Season, weeks: list[int], *, with_rosters: bool = True,
-                 simulations: int = 10000, seed: int | None = None, nfl_cache: Path | None = None,
+                 simulations: int = 10000, outlook_simulations: int = 10000, seed: int | None = None,
+                 nfl_cache: Path | None = None,
                  progress: Callable[[str], None] = print) -> WeeklyReport:
     """Every analysis for the given finished weeks. Reads ESPN (and the NFL site) but writes nothing
     except the NFL play-by-play cache."""
@@ -121,6 +124,8 @@ def build_report(client: EspnClient, season: Season, weeks: list[int], *, with_r
         randomizer=randomizer, simulations=simulations,
         swap=schedule_swap(season.games, weeks), order=output.standings_order(rows),
         strength=schedule_strength(season.games, weeks), steady=consistency(season.games, weeks),
+        outlook=playoff_outlook(season.games, weeks, season.regular_season_weeks, season.playoff_teams,
+                                simulations=outlook_simulations, seed=seed),
     )
     if rosters:
         report.calls = lineup_calls(rosters, season.games, season.lineup_slots)
@@ -161,6 +166,10 @@ def write_report(report: WeeklyReport, out: Path) -> str:
                               season.playoff_teams, r.fit, r.example)
         sections.append(output.schedules_text(r.odds, labels, report.simulations, season.playoff_teams,
                                               r.fit, r.example))
+
+    output.write_outlook_csv(out / "outlook.csv", report.outlook, labels)
+    charts.outlook_chart(out / "outlook.png", name, last, report.outlook, labels)
+    sections.append(output.outlook_text(report.outlook, labels))
 
     output.write_swap_csv(out / "swap.csv", report.swap, report.order, labels)
     charts.swap_chart(out / "swap.png", name, last, report.swap, report.order, labels)
@@ -222,6 +231,12 @@ def analysis_json(report: WeeklyReport) -> dict:
             "league": report.table.league,
         },
         "randomizer": None,
+        "outlook": {
+            "weeks_left": report.outlook.weeks_left, "simulations": report.outlook.simulations,
+            "playoff_teams": report.outlook.playoff_teams,
+            "teams": [{**asdict(t), "status": output.outlook_status(t), "path": output.path_text(t, report.labels)}
+                      for t in report.outlook.teams],
+        },
         "swap": {str(a): {str(b): _record(r) for b, r in row.items()} for a, row in report.swap.items()},
         "strength": [{**asdict(s), "faced_vs_league": round(s.faced_vs_league, 2)} for s in report.strength],
         "consistency": [{**asdict(c), "average": round(c.average, 2), "spread": round(c.spread, 2)}

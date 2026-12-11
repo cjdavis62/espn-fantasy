@@ -69,6 +69,16 @@ Options: `--port 8800` to use another port, `--no-browser` to not open a tab.
   into its slots, so it keeps the same structure: who plays whom how often,
   rematches and byes. Standings use wins, then total points scored (this
   league's tiebreaker).
+- **Playoff outlook and path to the playoffs**: plays out the rest of the
+  regular season 10,000 times on the league's real remaining schedule. Each
+  team's weekly score is drawn around its average so far, pulled 30% toward the
+  league average (hot and cold starts partly fade), with the league's typical
+  week-to-week spread. For each team: playoff odds, odds of finishing first,
+  projected wins, and its odds **if it wins or loses** its next game. For teams
+  still in the race, a **rooting guide** lists the other games next week that
+  move its odds most, e.g. "In with a win; 60% with a loss. Root for Casey
+  over Drew (57% -> >99%)." "Clinched", "eliminated" and "out with a loss" mean
+  no simulation went the other way: as good as certain, but not a proof.
 - **Schedule swap**: a grid of each team's record had it played another team's
   schedule, keeping its own scores. When the other team's opponent was the team
   itself, it plays the other team instead. The diagonal is the actual record.
@@ -171,6 +181,7 @@ The weekly report goes to `out/report-week<N>/`:
 | File | Contents |
 |---|---|
 | `report.png` | the image to share: luck, points per game, strength by position |
+| `outlook.png` | playoff odds now, after a win and after a loss next week |
 | `schedules.png` | the schedule randomizer chart |
 | `swap.png` | the schedule swap grid |
 | `strength.png` | strength of schedule |
@@ -179,7 +190,7 @@ The weekly report goes to `out/report-week<N>/`:
 | `luck.csv` | all-play and actual records, luck, points per game |
 | `positions.csv` | average, difference from league average, and rank at each position |
 | `schedules.csv` | actual, best and worst position, odds, and the share finishing in each spot |
-| `swap.csv`, `strength.csv`, `consistency.csv`, `lineups.csv` | the numbers behind each chart |
+| `outlook.csv`, `swap.csv`, `strength.csv`, `consistency.csv`, `lineups.csv` | the numbers behind each chart |
 | `summary.txt` | the tables as plain text |
 | `analysis.json` | everything above in one machine-readable file, for other tools and later runs |
 
@@ -205,6 +216,7 @@ read the same `league.toml` and `ids.txt`.
 | `fantasy_report/espn.py` | reads ESPN (with retries and a cache for finished weeks) and turns the JSON into small data types |
 | `fantasy_report/stats.py` | records, luck, points by position (including the flex rule), schedule swap, strength of schedule, consistency |
 | `fantasy_report/schedules.py` | the schedule randomizer |
+| `fantasy_report/outlook.py` | playoff outlook, if-win / if-lose odds and the rooting guide |
 | `fantasy_report/lineups.py` | lineup calls (points left on the bench) and starters hurt in game |
 | `fantasy_report/nfl.py` | in-game injuries from ESPN's NFL play-by-play |
 | `fantasy_report/suggestions.py` | waiver suggestions and the best-lineup builder |
