@@ -59,7 +59,8 @@ class ReportTest(unittest.TestCase):
         printed = self.run_cli("--simulations", "300", "--seed", "1")
         folder = self.tmp / "out" / "report-week3"
         self.assertEqual({p.name for p in folder.iterdir()}, REPORT_FILES)
-        self.assertIn(f"Saved to {folder}", printed)
+        # The report prints the resolved path: on Windows that expands short names like RUNNER~1.
+        self.assertIn(f"Saved to {folder.resolve()}", printed)
         summary = (folder / "summary.txt").read_text(encoding="utf-8")
         for heading in ("Example League: through week 3", "Schedule randomizer", "Schedule swap",
                         "Strength of schedule", "Consistency", "Lineup calls", "Starters hurt during"):
