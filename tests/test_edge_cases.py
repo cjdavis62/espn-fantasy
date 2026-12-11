@@ -164,3 +164,29 @@ class TradeEdgeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GainTest(unittest.TestCase):
+    def test_blended_gain_moves_from_long_term_to_this_week(self):
+        from fantasy_report.suggestions import blended_gain
+        self.assertEqual(blended_gain(8.0, 2.0, 1), 8.0)    # last week: only this week counts
+        self.assertEqual(blended_gain(8.0, 2.0, 4), 3.5)    # (8 + 2*3) / 4
+        self.assertEqual(blended_gain(8.0, 2.0, 0), 8.0)    # past the end: treated as the last week
+
+    def test_one_week_spike_ranks_below_a_steady_upgrade_early_on(self):
+        roster = [_p(1, "QB", 10, slot="QB")]
+        spike = Player(10, "Spike", "QB", None, 20.0, 8.0, 5.0, "ACTIVE", ros_average=8.0, games=5)
+        steady = Player(11, "Steady", "QB", None, 12.0, 14.0, 5.0, "ACTIVE", ros_average=14.0, games=5)
+        early = waiver_suggestions({1: roster}, [spike, steady], {"QB": 1}, periods_left=10)[1]
+        self.assertEqual([s.add.name for s in early], ["Steady", "Spike"])
+        last = waiver_suggestions({1: roster}, [spike, steady], {"QB": 1}, periods_left=1)[1]
+        self.assertEqual([s.add.name for s in last], ["Spike", "Steady"])
+
+    def test_season_length_from_espn(self):
+        from fantasy_report.espn import parse_season
+        s = parse_season({"scoringPeriodId": 14, "status": {"finalScoringPeriod": 17}})
+        self.assertEqual(s.periods_left, 4)
+        s = parse_season({"scoringPeriodId": 3,
+                          "settings": {"scheduleSettings": {"matchupPeriods": {"1": [1], "2": [2, 3]}}}})
+        self.assertEqual((s.final_period, s.periods_left), (3, 1))
+        self.assertEqual(parse_season({}).periods_left, 1)

@@ -113,7 +113,7 @@ class TablesTest(unittest.TestCase):
 
     def test_suggestions_and_trades(self):
         add, drop = player(1, "New Guy", "WR"), player(2, "Old Guy", "WR", slot="BENCH")
-        suggestions = {1: [Suggestion(1, add, drop, 3.0, 1.5, "WR rank 3 of 3 (-2.0/wk vs league)"),
+        suggestions = {1: [Suggestion(1, add, drop, 3.0, 1.5, "WR rank 3 of 3 (-2.0/wk vs league)", 1.9),
                            Suggestion(1, add, None, 1.0, 0.0, "")],
                        2: [], 99: [Suggestion(99, add, None, 1.0, 1.0, "")]}  # 99: not a team any more
         trade = Trade(Side(1, [player(3, "Got One", "RB")], [player(4, "Gave One", "WR"), player(5, "Gave Two", "TE")],
@@ -125,12 +125,15 @@ class TablesTest(unittest.TestCase):
         self.assertIn("Alex gets Got One (RB); frees a roster spot", text)
         self.assertIn("Blake gets Gave One (WR) + Gave Two (TE); drops Cut Guy", text)
         self.assertIn("No free agent improves this lineup.", text)
-        self.assertIn("+ New Guy (WR), drop Old Guy: +3.0 this week", text)
+        self.assertIn("+ New Guy (WR), drop Old Guy: +1.9/wk (this week +3.0, rest of season +1.5/game)", text)
+        self.assertIn("over this week only (the season's last)", text)
         data = json.loads((self.tmp / "suggestions.json").read_text(encoding="utf-8"))
         self.assertIsNone(data["teams"][0]["suggestions"][1]["drop"])
+        self.assertEqual(data["teams"][0]["suggestions"][0]["gain"], 1.9)
         self.assertEqual(data["trades"][0]["sides"][0]["by_position"], {"RB": 4.0, "WR": -1.5})
         self.assertEqual(reason(trade.a, "Alex"), "Alex: RB +4.0, WR -1.5 per game, +2.5 overall")
-        no_trades = output.write_suggestions(self.tmp, "L", 5, {}, TEAMS)
+        no_trades = output.write_suggestions(self.tmp, "L", 5, {}, TEAMS, periods_left=3)
+        self.assertIn("over the 3 weeks left", no_trades)
         self.assertIn("No trade passes every check this week.", no_trades)
 
 

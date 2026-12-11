@@ -477,16 +477,16 @@ function renderSuggestions() {
   const team = $("#sg-team").value;
   const teams = sgData.teams.filter((t) => !team || t.team === team);
   $("#sg-body").innerHTML = renderTrades() + `<h2 class="section">Waiver pickups</h2>
-    <p class="sub" style="margin:0 0 14px">Week ${sgData.week}. Gain = points added to the team's best lineup: this week's projection, and per game on season averages.</p>
+    <p class="sub" style="margin:0 0 14px">Week ${sgData.week}. Gain/wk = points per week added to the team's best lineup over ${sgData.periods_left > 1 ? `the ${sgData.periods_left} weeks left` : "this week only"}: this week by projection, later weeks by rest-of-season value.</p>
     <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(760px, 100%), 1fr))">` +
     teams.map((t) => `<div class="card team-card"><h2>${esc(t.team)} <small>${esc(t.team_name)}</small></h2>` +
       (t.suggestions.length ? `<div class="table-wrap"><table><thead><tr>
-        <th>Add</th><th class="num" title="Projected points added to the best lineup this week">Week +</th><th class="num" title="Points per game added on season averages">Season +</th>
+        <th>Add</th><th class="num" title="Points per week added to the best lineup over the rest of the season">Gain/wk</th><th class="num" title="Projected points added to the best lineup this week">This week</th><th class="num" title="Points per game added on rest-of-season value">Rest of season</th>
         <th class="num" title="Projected points this week">Proj</th><th class="num" title="Points per game this season">Avg</th><th class="num">Owned</th><th>Drop</th></tr></thead><tbody>` +
         t.suggestions.map((s) => `<tr>
           <td><strong>${esc(s.add.name)}</strong> <span class="note">${esc(s.add.position)}</span>${s.add.injury && s.add.injury !== "ACTIVE" ? `<span class="badge">${esc(s.add.injury)}</span>` : ""}
             ${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}</td>
-          <td class="num">${gain(s.week_gain)}</td><td class="num">${gain(s.season_gain)}</td>
+          <td class="num">${s.gain === undefined ? "–" : gain(s.gain)}</td><td class="num">${gain(s.week_gain)}</td><td class="num">${gain(s.season_gain)}</td>
           <td class="num">${fmt(s.add.projected)}</td><td class="num">${fmt(s.add.average)}</td><td class="num">${fmt(s.add.percent_owned, 0)}%</td>
           <td>${s.drop ? `${esc(s.drop.name)} <span class="note">${esc(s.drop.position)}</span>` : `<span class="note">open spot</span>`}</td></tr>`).join("") +
         `</tbody></table></div>` : `<p class="empty">No free agent improves this lineup.</p>`) + `</div>`).join("") + `</div>`;

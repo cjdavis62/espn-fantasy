@@ -117,8 +117,11 @@ Options: `--port 8800` to use another port, `--no-browser` to not open a tab.
   agents' weekly scores come from ESPN's player list, one request per week and
   position with an injured starter.
 - **Waiver suggestions**: for each team, every free agent is tried on the
-  roster and the team's best lineup rebuilt. A pickup is listed when it adds
-  points this week (ESPN projections) or on season pace (points per game). The
+  roster and the team's best lineup rebuilt. Each pickup gets one number: points
+  per week added over the rest of the fantasy season, this week by ESPN's
+  projection and later weeks by rest-of-season value (ESPN's rest-of-season
+  projection averaged with points per game so far). Early in the season lasting
+  value counts most; in the final week only this week counts. The
   suggested drop is the bench player outside both best lineups with the lowest
   ESPN ownership. At most two suggestions per position per team.
 - **Suggested trades**: the three best trades in the league, with no team in

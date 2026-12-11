@@ -171,16 +171,16 @@ def _player_json(p: Player | None) -> dict | None:
 
 def write_suggestions(folder: Path, league_name: str, period: int,
                       suggestions: dict[int, list[Suggestion]], teams: dict[int, Team],
-                      trades: list[Trade] | None = None) -> str:
+                      trades: list[Trade] | None = None, periods_left: int = 1) -> str:
     """suggestions.json (for the web page), suggestions.csv and summary.txt. Returns the text."""
     labels = {tid: t.label for tid, t in teams.items()}
     data = {
-        "league": league_name, "week": period,
+        "league": league_name, "week": period, "periods_left": periods_left,
         "trades": trades_json(trades or [], labels),
         "teams": [{
-            "team": teams[tid].label, "team_name": teams[tid].name,
+            "team_id": tid, "team": teams[tid].label, "team_name": teams[tid].name,
             "suggestions": [{
-                "add": _player_json(s.add), "drop": _player_json(s.drop),
+                "add": _player_json(s.add), "drop": _player_json(s.drop), "gain": s.gain,
                 "week_gain": s.week_gain, "season_gain": s.season_gain, "note": s.note,
             } for s in items],
         } for tid, items in sorted(((tid, items) for tid, items in suggestions.items() if tid in teams),
@@ -189,25 +189,27 @@ def write_suggestions(folder: Path, league_name: str, period: int,
     (folder / "suggestions.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
     _write_csv(folder / "suggestions.csv", [
         "team", "add", "add_position", "add_projected", "add_average", "add_owned_pct",
-        "drop", "drop_position", "week_gain", "season_gain", "note",
+        "drop", "drop_position", "gain_per_week", "week_gain", "season_gain", "note",
     ], [
         [t["team"], s["add"]["name"], s["add"]["position"], s["add"]["projected"],
          s["add"]["average"], s["add"]["percent_owned"],
          (s["drop"] or {}).get("name", ""), (s["drop"] or {}).get("position", ""),
-         s["week_gain"], s["season_gain"], s["note"]]
+         s["gain"], s["week_gain"], s["season_gain"], s["note"]]
         for t in data["teams"] for s in t["suggestions"]
     ])
+    weeks = "this week only (the season's last)" if periods_left == 1 else f"the {periods_left} weeks left"
     lines = [f"{league_name}: suggestions for week {period}", "", trades_text(trades or [], labels),
              "Waiver pickups",
-             "Gain = points added to the team's best lineup (this week's projection / season average).", ""]
+             f"Gain = points per week added to the team's best lineup over {weeks}: this week by projection, "
+             "later weeks by rest-of-season value.", ""]
     for t in data["teams"]:
         lines.append(f"{t['team']} ({t['team_name']})")
         if not t["suggestions"]:
             lines.append("  No free agent improves this lineup.")
         for s in t["suggestions"]:
             drop = f", drop {s['drop']['name']}" if s["drop"] else ""
-            lines.append(f"  + {s['add']['name']} ({s['add']['position']}){drop}: "
-                         f"{s['week_gain']:+.1f} this week, {s['season_gain']:+.1f}/game season"
+            lines.append(f"  + {s['add']['name']} ({s['add']['position']}){drop}: {s['gain']:+.1f}/wk "
+                         f"(this week {s['week_gain']:+.1f}, rest of season {s['season_gain']:+.1f}/game)"
                          + (f"  [{s['note']}]" if s["note"] else ""))
         lines.append("")
     text = "\n".join(lines)

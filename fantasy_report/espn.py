@@ -129,6 +129,12 @@ class Season:
     # how standings ties are broken, e.g. "TOTAL_POINTS_SCORED" or "H2H_RECORD"
     seeding_rule: str = "TOTAL_POINTS_SCORED"
     current_period: int = 0  # ESPN's current scoring period (NFL week)
+    final_period: int = 0    # the season's last scoring period, playoffs included
+
+    @property
+    def periods_left(self) -> int:
+        """Scoring periods left in the fantasy season, counting the current one (at least 1)."""
+        return max(1, self.final_period - self.current_period + 1)
 
     def completed_weeks(self) -> list[int]:
         """Regular-season weeks in which every game has a final result."""
@@ -320,6 +326,9 @@ def parse_season(data: dict, nicknames: dict[str, str] | None = None) -> Season:
         playoff_teams=schedule.get("playoffTeamCount", 0),
         seeding_rule=schedule.get("playoffSeedingRule", "TOTAL_POINTS_SCORED"),
         current_period=data.get("scoringPeriodId", 0),
+        final_period=(data.get("status", {}).get("finalScoringPeriod")
+                      or max((p for periods in schedule.get("matchupPeriods", {}).values() for p in periods),
+                             default=data.get("scoringPeriodId", 0))),
     )
 
 

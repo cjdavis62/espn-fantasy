@@ -29,16 +29,13 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from .espn import Player
-from .suggestions import pick_lineup
+from .suggestions import pick_lineup, rest_of_season
 
 TRADE_POSITIONS = ("QB", "RB", "WR", "TE")
 UNAVAILABLE = {"OUT", "INJURY_RESERVE", "SUSPENSION"}
 
 
-def value(p: Player) -> float:
-    """Rest-of-season points per game."""
-    known = [v for v in (p.ros_average, p.average) if v is not None]
-    return sum(known) / len(known) if known else 0.0
+value = rest_of_season  # a player's trade value: rest-of-season points per game
 
 
 @dataclass(frozen=True)

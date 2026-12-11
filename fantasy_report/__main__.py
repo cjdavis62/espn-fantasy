@@ -119,13 +119,15 @@ def run_suggestions(args: argparse.Namespace) -> Path:
     rosters = client.rosters(period)
     free_agents = client.free_agents(period)
     print(f"Comparing {len(free_agents)} free agents against {len(rosters)} rosters...", flush=True)
-    suggestions = waiver_suggestions(rosters, free_agents, season.lineup_slots, table)
+    suggestions = waiver_suggestions(rosters, free_agents, season.lineup_slots, table,
+                                     periods_left=season.periods_left)
     print("Looking for trades that help both sides...", flush=True)
     trades = suggest_trades(rosters, free_agents, season.lineup_slots)
 
     out = config.output_dir / f"suggestions-week{period}"
     out.mkdir(parents=True, exist_ok=True)
-    text = output.write_suggestions(out, season.league_name, period, suggestions, season.teams, trades)
+    text = output.write_suggestions(out, season.league_name, period, suggestions, season.teams, trades,
+                                    season.periods_left)
     print(f"\n{text}")
     announce(out)
     return out
