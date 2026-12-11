@@ -137,6 +137,15 @@ class Season:
     seeding_rule: str = "TOTAL_POINTS_SCORED"
     current_period: int = 0  # ESPN's current scoring period (NFL week)
     final_period: int = 0    # the season's last scoring period, playoffs included
+    trade_deadline: int = 0  # the league's trade deadline, ms since 1970 (0: none set)
+
+    def trade_note(self, now: float | None = None) -> str:
+        """Why no trades should be suggested ("" if trading is still open)."""
+        now_ms = (time.time() if now is None else now) * 1000
+        if self.trade_deadline and now_ms > self.trade_deadline:
+            day = time.strftime("%b %d", time.localtime(self.trade_deadline / 1000)).replace(" 0", " ")
+            return f"The league's trade deadline ({day}) has passed."
+        return ""
 
     @property
     def periods_left(self) -> int:
@@ -343,6 +352,7 @@ def parse_season(data: dict, nicknames: dict[str, str] | None = None) -> Season:
         playoff_teams=schedule.get("playoffTeamCount", 0),
         seeding_rule=schedule.get("playoffSeedingRule", "TOTAL_POINTS_SCORED"),
         current_period=data.get("scoringPeriodId", 0),
+        trade_deadline=int(settings.get("tradeSettings", {}).get("deadlineDate") or 0),
         final_period=(data.get("status", {}).get("finalScoringPeriod")
                       or max((p for periods in schedule.get("matchupPeriods", {}).values() for p in periods),
                              default=data.get("scoringPeriodId", 0))),

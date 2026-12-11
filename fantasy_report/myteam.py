@@ -44,6 +44,7 @@ class MyTeam:
     outlook: TeamOutlook | None = None
     pickups: list[Suggestion] = field(default_factory=list)
     trades: list[Trade] = field(default_factory=list)
+    trade_note: str = ""                      # why there are no trade ideas (e.g. past the deadline)
 
 
 def find_team(teams: dict[int, Team], manager: str) -> Team:
@@ -107,7 +108,7 @@ def build_my_team(team: Team, season: Season, rosters: dict[int, list[Player]], 
     projection = sum(_projected(p) for _, p in best)
     current = sum(_projected(p) for p in roster if p.slot not in ("BENCH", "IR", None))
     result = MyTeam(team, season.current_period, best, round(projection, 2), round(current, 2), changes, warnings,
-                    outlook=outlook, pickups=pickups or [], trades=trades or [])
+                    outlook=outlook, pickups=pickups or [], trades=trades or [], trade_note=season.trade_note())
     opp = opponent(season, team.team_id)
     if opp is not None:
         theirs = sum(_projected(p) for _, p in start_sit(rosters.get(opp, []), season.lineup_slots)[0])

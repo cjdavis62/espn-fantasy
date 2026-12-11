@@ -148,12 +148,13 @@ def run_suggestions(args: argparse.Namespace) -> Path:
     suggestions = waiver_suggestions(rosters, free_agents, season.lineup_slots, table,
                                      periods_left=season.periods_left)
     print("Looking for trades that help both sides...", flush=True)
-    trades = suggest_trades(rosters, free_agents, season.lineup_slots)
+    trade_note = season.trade_note()
+    trades = [] if trade_note else suggest_trades(rosters, free_agents, season.lineup_slots)
 
     out = config.output_dir / f"suggestions-week{period}"
     out.mkdir(parents=True, exist_ok=True)
     text = output.write_suggestions(out, season.league_name, period, suggestions, season.teams, trades,
-                                    season.periods_left)
+                                    season.periods_left, trade_note)
     print(f"\n{text}")
     announce(out)
     return out
@@ -179,7 +180,8 @@ def run_my_team(args: argparse.Namespace) -> Path:
     print("Looking for pickups and trades...", flush=True)
     pickups = waiver_suggestions({team.team_id: rosters.get(team.team_id, [])}, free_agents, season.lineup_slots,
                                  periods_left=season.periods_left)[team.team_id]
-    trades = suggest_trades(rosters, free_agents, season.lineup_slots, count=2, team=team.team_id)
+    trades = [] if season.trade_note() else suggest_trades(rosters, free_agents, season.lineup_slots, count=2,
+                                                           team=team.team_id)
     mine = build_my_team(team, season, rosters, spread, outlook.team(team.team_id), pickups, trades)
 
     labels = {t.team_id: t.label for t in season.teams.values()}

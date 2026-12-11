@@ -659,7 +659,7 @@ async function showMyTeam() {
       <p class="desc">${esc(o.path)}</p>
       <p class="note">First place ${pct(o.first_odds)} · projected ${fmt(o.projected_wins)} wins${o.if_win !== null ? ` · ${pct(o.if_win)} with a win, ${pct(o.if_lose)} with a loss` : ""}</p></div>` : "";
   const pickups = `<div class="card"><h2>Pickups</h2>${d.pickups.length ? `<ul class="players">${d.pickups.map((s) => `<li>${playerLine(s.add)}${s.drop ? ` <span class="note">for ${esc(s.drop.name)}</span>` : ""} <span class="gain pos">+${fmt(s.gain)}/wk</span></li>`).join("")}</ul><p class="note">Points per week added over the rest of the season.</p>` : `<p class="empty">No free agent improves your lineup.</p>`}</div>`;
-  const trades = d.trades.length ? `<section class="trades"><h2 class="section">Trade ideas</h2><div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(540px, 100%), 1fr))">${d.trades.map((t) => `<div class="card trade-card"><div class="trade-title">${esc(t.sides[0].team)} <span class="swap" aria-label="trades with">⇄</span> ${esc(t.sides[1].team)}</div><div class="trade-sides">${tradeSide(t.sides[0])}${tradeSide(t.sides[1])}</div></div>`).join("")}</div></section>` : "";
+  const trades = d.trade_note ? `<section class="trades"><h2 class="section">Trade ideas</h2><div class="card"><p class="empty">${esc(d.trade_note)}</p></div></section>` : d.trades.length ? `<section class="trades"><h2 class="section">Trade ideas</h2><div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(540px, 100%), 1fr))">${d.trades.map((t) => `<div class="card trade-card"><div class="trade-title">${esc(t.sides[0].team)} <span class="swap" aria-label="trades with">⇄</span> ${esc(t.sides[1].team)}</div><div class="trade-sides">${tradeSide(t.sides[0])}${tradeSide(t.sides[1])}</div></div>`).join("")}</div></section>` : "";
   body.innerHTML = `<div class="grid">${matchup}${playoffs}</div>
     <div class="grid" style="margin-top:16px"><div class="card"><h2>Lineup</h2>${changes}${warnings}${lineup}</div>${pickups}</div>
     <div style="margin-top:16px">${trades}</div>`;
@@ -705,7 +705,7 @@ function renderTrades() {
   const trades = sgData.trades;
   if (!trades) return "";  // a run from before trade ideas existed
   const intro = `<p class="sub" style="margin:0 0 12px">Rest-of-season value: the average of ESPN's rest-of-season projection and points per game so far. Every trade improves both teams' best lineups and is fair on value over a waiver pickup.</p>`;
-  if (!trades.length) return `<section class="trades"><h2 class="section">Suggested trades</h2>${intro}<div class="card"><p class="empty">No trade passes every check this week.</p></div></section>`;
+  if (!trades.length) return `<section class="trades"><h2 class="section">Suggested trades</h2>${intro}<div class="card"><p class="empty">${esc(sgData.trade_note || "No trade passes every check this week.")}</p></div></section>`;
   return `<section class="trades"><h2 class="section">Suggested trades</h2>${intro}
     <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(540px, 100%), 1fr))">` +
     trades.map((t, k) => `<div class="card trade-card">

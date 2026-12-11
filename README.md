@@ -143,6 +143,8 @@ Options: `--port 8800` to use another port, `--no-browser` to not open a tab.
     kicker or D/ST;
   - it's one-for-one or two-for-one. The team getting one player back isn't
     credited for filling the spot it frees.
+  - the league's trade deadline (if it has one) hasn't passed. After it, the
+    suggestions say so instead.
 
 Only finished regular-season weeks are counted.
 

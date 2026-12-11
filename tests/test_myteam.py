@@ -163,3 +163,31 @@ class MyTeamTaskTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TradeDeadlineTest(unittest.TestCase):
+    def test_note_only_after_the_deadline(self):
+        self.assertEqual(Season("L", {}, [], 1, {}).trade_note(), "")          # no deadline set
+        dec_1 = 1764590400000                                                  # 2025-12-01, ms
+        self.assertEqual(Season("L", {}, [], 1, {}, trade_deadline=dec_1).trade_note(now=dec_1 / 1000 - 60), "")
+        note = Season("L", {}, [], 1, {}, trade_deadline=dec_1).trade_note(now=dec_1 / 1000 + 60)
+        self.assertRegex(note, r"^The league's trade deadline \((Nov 30|Dec 1)\) has passed\.$")
+
+    def test_suggestions_and_my_team_skip_trades_after_it(self):
+        league = build_league()
+        league["settings"]["tradeSettings"] = {"deadlineDate": 1000}   # long past
+        client = FakeClient(league=league)
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "league.toml").write_text(
+            f'league_id = {LEAGUE_ID}\nseason = {SEASON}\nmanager = "Blake Example"\n', encoding="utf-8")
+        with mock.patch("fantasy_report.__main__.EspnClient", client), redirect_stdout(io.StringIO()):
+            cli.main(["suggestions", "--config", str(tmp / "league.toml"), "--skip-positions"])
+            cli.main(["myteam", "--config", str(tmp / "league.toml"), "--seed", "1"])
+        folder = tmp / "out" / str(SEASON)
+        data = json.loads((folder / "suggestions-week4" / "suggestions.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["trades"], [])
+        self.assertIn("trade deadline", data["trade_note"])
+        self.assertIn("trade deadline", (folder / "suggestions-week4" / "summary.txt").read_text(encoding="utf-8"))
+        mine = json.loads((folder / "myteam-week4" / "myteam.json").read_text(encoding="utf-8"))
+        self.assertEqual((mine["trades"], "trade deadline" in mine["trade_note"]), ([], True))
+        self.assertIn("trade deadline", (folder / "myteam-week4" / "summary.txt").read_text(encoding="utf-8"))
