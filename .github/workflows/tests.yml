@@ -39,6 +39,9 @@ jobs:
   test:
     name: Python ${{ matrix.python }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write   # lets Codecov confirm uploads come from this repository (OIDC), so no token is stored
     strategy:
       fail-fast: false
       matrix:
@@ -74,3 +77,14 @@ jobs:
           exit "$status"
       - name: Check coverage (must be 100%)
         run: python -m coverage report
+      # Coverage is the same in every job, so one job sends it to Codecov (for the live badge).
+      - name: Send coverage to Codecov
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        run: python -m coverage xml
+      - if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        uses: codecov/codecov-action@v6
+        with:
+          files: coverage.xml
+          use_oidc: true
+          disable_search: true
+          fail_ci_if_error: false   # a Codecov outage shouldn't fail the tests

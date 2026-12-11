@@ -1,7 +1,7 @@
 # Fantasy football weekly report
 
 [![Tests](https://github.com/cjdavis62/espn-fantasy/actions/workflows/tests.yml/badge.svg)](https://github.com/cjdavis62/espn-fantasy/actions/workflows/tests.yml)
-[![Coverage: 100%](https://img.shields.io/badge/coverage-100%25-brightgreen)](#development)
+[![Coverage](https://codecov.io/gh/cjdavis62/espn-fantasy/graph/badge.svg)](https://codecov.io/gh/cjdavis62/espn-fantasy)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
