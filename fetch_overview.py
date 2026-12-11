@@ -90,7 +90,7 @@ def main() -> None:
         "teams": teams_overview(data),
         "freeAgents": best_per_position(free_agent_rows(espn.free_agent_entries(week, FA_REQUEST_LIMIT), week)),
     }
-    path = save(overview, "overview")
+    path = save(overview, "overview", config)
     print(f"{len(overview['teams'])} teams, {len(overview['freeAgents'])} free agents")
     announce(path)
 

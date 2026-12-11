@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import re
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -103,13 +104,18 @@ def read_cookie_file(path: Path) -> dict[str, str]:
     return found
 
 
-def load_config(path: Path = DEFAULT_CONFIG, **overrides) -> Config:
-    """Read the TOML config; any non-None keyword overrides the file's value."""
+def load_config(path: Path = DEFAULT_CONFIG, season_lookup: Callable[[], int] | None = None, **overrides) -> Config:
+    """Read the TOML config; any non-None keyword overrides the file's value. Without a season in
+    the file or the overrides, `season_lookup` supplies it (e.g. ESPN's current season).
+
+    Reports go to <output_dir>/<season>/, so each season's results stay separate."""
     data: dict = {}
     if path.exists():
         with path.open("rb") as f:
             data = tomllib.load(f)
     data.update({k: v for k, v in overrides.items() if v is not None})
+    if "season" not in data and "league_id" in data and season_lookup is not None:
+        data["season"] = season_lookup()
 
     missing = [k for k in ("league_id", "season") if k not in data]
     if missing:
@@ -125,5 +131,5 @@ def load_config(path: Path = DEFAULT_CONFIG, **overrides) -> Config:
         nicknames=dict(data.get("nicknames", {})),
         manager=str(data.get("manager", "")),
         cookie_file=base / data.get("cookie_file", DEFAULT_COOKIE_FILE),
-        output_dir=base / data.get("output_dir", "out"),
+        output_dir=base / data.get("output_dir", "out") / str(int(data["season"])),
     )

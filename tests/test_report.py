@@ -59,7 +59,7 @@ class ReportTest(unittest.TestCase):
 
     def test_full_report(self):
         printed = self.run_cli("--simulations", "300", "--seed", "1")
-        folder = self.tmp / "out" / "report-week3"
+        folder = self.tmp / "out" / str(SEASON) / "report-week3"
         self.assertEqual({p.name for p in folder.iterdir()}, REPORT_FILES)
         # The report prints the resolved path: on Windows that expands short names like RUNNER~1.
         self.assertIn(f"Saved to {folder.resolve()}", printed)
@@ -93,14 +93,14 @@ class ReportTest(unittest.TestCase):
         # Finished weeks before the current period are cached, unless --refresh.
         self.assertIn(("lineups", 1, 1, True), self.client.calls)
         self.assertIn(("lineups", 3, 3, False), self.client.calls)  # last week: stats may still be corrected
-        self.assertEqual(self.client.options["cache"], self.tmp.resolve() / "out" / ".cache" / "espn")
+        self.assertEqual(self.client.options["cache"], self.tmp.resolve() / "out" / str(SEASON) / ".cache" / "espn")
         # Only weeks with a hurt starter and no bench replacement ask ESPN for free agents.
         self.assertIn(("top_scorers", 1, "QB"), self.client.calls)
 
     def test_earlier_week_and_quick_run_removes_old_parts(self):
         self.run_cli("--simulations", "200", "--seed", "2", "--week", "2")
         self.run_cli("--simulations", "0", "--week", "2", "--skip-positions")
-        folder = self.tmp / "out" / "report-week2"
+        folder = self.tmp / "out" / str(SEASON) / "report-week2"
         names = {p.name for p in folder.iterdir()}
         self.assertNotIn("schedules.png", names)
         self.assertNotIn("positions.csv", names)
@@ -114,10 +114,11 @@ class ReportTest(unittest.TestCase):
     def test_report_without_play_by_play(self):
         with mock.patch("fantasy_report.nfl.season_injuries", lambda *a: None):
             self.run_cli("--simulations", "0")
-        summary = (self.tmp / "out" / "report-week3" / "summary.txt").read_text(encoding="utf-8")
+        summary = (self.tmp / "out" / str(SEASON) / "report-week3" / "summary.txt").read_text(encoding="utf-8")
         self.assertIn("Lineup calls", summary)
         self.assertNotIn("Starters hurt during", summary)
-        analysis = json.loads((self.tmp / "out" / "report-week3" / "analysis.json").read_text(encoding="utf-8"))
+        folder = self.tmp / "out" / str(SEASON) / "report-week3"
+        analysis = json.loads((folder / "analysis.json").read_text(encoding="utf-8"))
         self.assertIsNone(analysis["randomizer"])
         self.assertIsNone(analysis["injuries"])
 
@@ -129,7 +130,7 @@ class ReportTest(unittest.TestCase):
 
     def test_suggestions(self):
         printed = self.run_cli("suggestions")
-        folder = self.tmp / "out" / "suggestions-week4"
+        folder = self.tmp / "out" / str(SEASON) / "suggestions-week4"
         self.assertEqual({p.name for p in folder.iterdir()}, {"suggestions.json", "suggestions.csv", "summary.txt"})
         data = json.loads((folder / "suggestions.json").read_text(encoding="utf-8"))
         self.assertEqual(data["week"], 4)

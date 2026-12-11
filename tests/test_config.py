@@ -26,13 +26,13 @@ class LoadConfigTest(unittest.TestCase):
         self.assertEqual((config.league_id, config.season, config.manager), (42, 2026, "Pat Example"))
         self.assertEqual(config.nicknames, {"user1": "Pat"})
         self.assertEqual(config.cookie_file, self.tmp.resolve() / "secret.txt")
-        self.assertEqual(config.output_dir, self.tmp.resolve() / "reports")
+        self.assertEqual(config.output_dir, self.tmp.resolve() / "reports" / "2026")  # one folder per season
 
     def test_defaults(self):
         config = load_config(self.write("league_id = 1\nseason = 2025\n"))
         self.assertEqual((config.manager, config.nicknames), ("", {}))
         self.assertEqual(config.cookie_file.name, "ids.txt")
-        self.assertEqual(config.output_dir.name, "out")
+        self.assertEqual((config.output_dir.parent.name, config.output_dir.name), ("out", "2025"))
 
     def test_overrides_win_and_none_is_ignored(self):
         config = load_config(self.write("league_id = 1\nseason = 2025\n"), league_id=7, season=None)
@@ -41,6 +41,16 @@ class LoadConfigTest(unittest.TestCase):
     def test_missing_file_works_with_overrides(self):
         config = load_config(self.tmp / "nope.toml", league_id=5, season=2024)
         self.assertEqual(config.league_id, 5)
+
+    def test_season_can_come_from_espn(self):
+        with_season = load_config(self.write("league_id = 42\nseason = 2026\n"), season_lookup=lambda: 1 / 0)
+        self.assertEqual(with_season.season, 2026)  # a season in the file wins; ESPN isn't asked
+        path = self.write("league_id = 42\n")
+        asked = []
+        config = load_config(path, season_lookup=lambda: asked.append(1) or 2027)
+        self.assertEqual((config.season, config.output_dir.name, asked), (2027, "2027", [1]))
+        with self.assertRaisesRegex(ConfigError, "season"):
+            load_config(path)  # no lookup given
 
     def test_missing_settings_are_named(self):
         with self.assertRaisesRegex(ConfigError, "league_id, season"):

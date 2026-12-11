@@ -24,7 +24,6 @@ class ScriptTest(unittest.TestCase):
             f'league_id = {LEAGUE_ID}\nseason = {SEASON}\nmanager = "Blake Example"\n', encoding="utf-8")
         (self.tmp / "ids.txt").write_text('espn_s2:"s2"\nSWID:"{sw}"', encoding="utf-8")
         self.patch(fetch_league, "HERE", self.tmp)
-        self.patch(digest, "OUT", self.tmp / "out")
         self.opener = fake_urlopen({"view=kona_player_info": LEAGUE, "view=mSettings": LEAGUE})
         patcher = mock.patch("urllib.request.urlopen", self.opener)
         patcher.start()
@@ -42,7 +41,7 @@ class ScriptTest(unittest.TestCase):
         return out.getvalue()
 
     def saved(self, prefix: str):
-        files = sorted((self.tmp / "out").glob(f"{prefix}-*"))
+        files = sorted((self.tmp / "out" / str(SEASON)).glob(f"{prefix}-*"))
         self.assertEqual(len(files), 1)
         return files[0]
 

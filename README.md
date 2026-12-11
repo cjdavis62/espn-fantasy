@@ -106,7 +106,7 @@ Options: `--port 8800` to use another port, `--no-browser` to not open a tab.
   play-by-play, which logs "X was injured during the play" and, if the player
   returns, "X has returned to the game". "Out" means no return was logged.
   Starters are matched by NFL team and play-by-play name (e.g. "D.Achane").
-  Finished games are cached in `out/.cache/nfl/`, so only new games are read.
+  Finished games are cached in `out/<season>/.cache/nfl/`, so only new games are read.
   If the NFL site can't be reached, the report skips this column.
 
   On the lineups chart, each bar has two parts. The light band, "starters
@@ -204,7 +204,7 @@ python -m fantasy_report backtest             # how well the win probabilities p
 python -m fantasy_report app                  # the control page
 ```
 
-The weekly report goes to `out/report-week<N>/`:
+The weekly report goes to `out/<season>/report-week<N>/` (each season has its own folder):
 
 | File | Contents |
 |---|---|
@@ -225,12 +225,12 @@ The weekly report goes to `out/report-week<N>/`:
 
 Each image covers one topic, so it can be shared on its own.
 
-Finished weeks are saved in `out/.cache/espn/`, so later reports read only the
+Finished weeks are saved in `out/<season>/.cache/espn/`, so later reports read only the
 newest weeks from ESPN. A week is saved only once it's two weeks old, because
 ESPN corrects stats for several days after a game. To read every week again
 anyway, run with `--refresh`.
 
-Suggestions go to `out/suggestions-week<N>/` (`suggestions.json`, `.csv`,
+Suggestions go to `out/<season>/suggestions-week<N>/` (`suggestions.json`, `.csv`,
 `summary.txt`), where N is the upcoming NFL week. The trades are in
 `suggestions.json` and `summary.txt`.
 

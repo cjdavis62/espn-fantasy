@@ -16,14 +16,19 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from fantasy_report.text import announce  # noqa: E402
 
-OUT = HERE / "out"
 TOP_FA_PER_POS = 15
 
 
-def latest_overview() -> pathlib.Path:
-    files = sorted(OUT.glob("overview-*.json"))
+def output_dir() -> pathlib.Path:
+    """This season's output folder, from league.toml (the same place fetch_overview.py saves to)."""
+    from fetch_league import load_settings
+    return load_settings().output_dir
+
+
+def latest_overview(out: pathlib.Path) -> pathlib.Path:
+    files = sorted(out.glob("overview-*.json"))
     if not files:
-        raise SystemExit("No overview-*.json found in ./out. Run fetch_overview.py first.")
+        raise SystemExit(f"No overview-*.json found in {out}. Run fetch_overview.py first.")
     return files[-1]
 
 
@@ -32,7 +37,8 @@ def fmt_points(p) -> str:
 
 
 def main() -> None:
-    src = latest_overview()
+    out = output_dir()
+    src = latest_overview(out)
     data = json.loads(src.read_text(encoding="utf-8"))
     lines = [f"Digest of {src.name} (season {data.get('season')}, week {data.get('week')})", ""]
 
@@ -72,7 +78,7 @@ def main() -> None:
     lines.append("")
 
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    path = OUT / f"digest-{stamp}.txt"
+    path = out / f"digest-{stamp}.txt"
     path.write_text("\n".join(lines), encoding="utf-8")
     announce(path)
 

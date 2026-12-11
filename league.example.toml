@@ -2,7 +2,9 @@
 
 # From your league's URL: https://fantasy.espn.com/football/league?leagueId=123456
 league_id = 123456
-season = 2026
+
+# Optional. Leave it out to use ESPN's current season (looked up each run).
+# season = 2026
 
 # Optional. Your name or ESPN display name, so "My team" knows which team is yours.
 # manager = "Your Name"
@@ -14,7 +16,7 @@ season = 2026
 # Or set the ESPN_S2 and ESPN_SWID environment variables instead.
 # cookie_file = "ids.txt"
 
-# Optional. Where reports are saved (default: out).
+# Optional. Where reports are saved (default: out). Each season gets its own folder inside it.
 # output_dir = "out"
 
 # Optional. Names to show on charts, keyed by ESPN display name.

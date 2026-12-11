@@ -130,7 +130,7 @@ class MyTeamTaskTest(unittest.TestCase):
 
     def test_my_week(self):
         printed = self.run_cli()
-        folder = self.tmp / "out" / "myteam-week4"
+        folder = self.tmp / "out" / str(SEASON) / "myteam-week4"
         data = json.loads((folder / "myteam.json").read_text(encoding="utf-8"))
         self.assertEqual((data["team"], data["week"], data["matchup"]["opponent"]), ("Blake", 4, "Alex"))
         self.assertIn(data["outlook"]["status"], {"", "clinched", "eliminated", "win and in", "needs a win and help"})
@@ -142,7 +142,7 @@ class MyTeamTaskTest(unittest.TestCase):
 
     def test_manager_flag_wins_and_unknown_manager_fails(self):
         self.run_cli("--manager", "user3")
-        self.assertEqual(json.loads((self.tmp / "out" / "myteam-week4" / "myteam.json").read_text(
+        self.assertEqual(json.loads((self.tmp / "out" / str(SEASON) / "myteam-week4" / "myteam.json").read_text(
             encoding="utf-8"))["team"], "Casey")
         with self.assertRaisesRegex(SystemExit, "No team belongs to 'ghost'"):
             self.run_cli("--manager", "ghost")

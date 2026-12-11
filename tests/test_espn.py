@@ -126,6 +126,20 @@ class ClientTest(unittest.TestCase):
             EspnClient(config(self.tmp), cache=Path(self.tmp) / "cache", sleep=lambda s: None).lineups(1, 1)
 
 
+class CurrentSeasonTest(unittest.TestCase):
+    def test_reads_espns_current_season(self):
+        from fantasy_report.espn import current_season
+        with mock.patch("urllib.request.urlopen", fake_urlopen({"games/ffl": {"currentSeasonId": 2027}})):
+            self.assertEqual(current_season(), 2027)
+
+    def test_explains_when_it_cant(self):
+        from fantasy_report.espn import current_season
+        for routes in ({}, {"games/ffl": {"unexpected": True}}):
+            with mock.patch("urllib.request.urlopen", fake_urlopen(routes)):
+                with self.assertRaisesRegex(EspnError, "set season in league.toml"):
+                    current_season()
+
+
 class ParseTest(unittest.TestCase):
     def test_parse_lineups_skips_other_weeks_byes_and_unknown_slots(self):
         data = {"schedule": [

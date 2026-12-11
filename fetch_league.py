@@ -17,7 +17,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from fantasy_report.config import Config, ConfigError, load_config  # noqa: E402
-from fantasy_report.espn import EspnClient, EspnError, team_name  # noqa: E402
+from fantasy_report.espn import EspnClient, EspnError, current_season, team_name  # noqa: E402
 from fantasy_report.text import announce  # noqa: E402
 
 VIEWS = "&".join(
@@ -29,8 +29,8 @@ VIEWS = "&".join(
 def load_settings(path: pathlib.Path | None = None) -> Config:
     """The league settings from league.toml (or `path`); exits with a message if they're missing."""
     try:
-        return load_config(path or HERE / "league.toml")
-    except ConfigError as err:
+        return load_config(path or HERE / "league.toml", season_lookup=current_season)
+    except (ConfigError, EspnError) as err:
         sys.exit(str(err))
 
 
@@ -49,9 +49,10 @@ def get(espn: EspnClient, query: str, headers: dict[str, str] | None = None) -> 
         sys.exit(f"Error: {err}")
 
 
-def save(data: dict, prefix: str) -> pathlib.Path:
-    out_dir = HERE / "out"
-    out_dir.mkdir(exist_ok=True)
+def save(data: dict, prefix: str, config: Config) -> pathlib.Path:
+    """Write `data` as <season folder>/<prefix>-<timestamp>.json."""
+    out_dir = config.output_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     path = out_dir / f"{prefix}-{stamp}.json"
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
@@ -72,7 +73,7 @@ def print_standings(data: dict, config: Config) -> None:
 def main() -> None:
     config = load_settings()
     data = get(client(config), VIEWS)
-    path = save(data, "league")
+    path = save(data, "league", config)
     print_standings(data, config)
     announce(path)
 

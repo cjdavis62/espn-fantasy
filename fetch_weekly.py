@@ -127,7 +127,7 @@ def main() -> None:
         "roster": summarize_roster(my_team, week),
         "freeAgentsByPosition": by_pos,
     }
-    path = save(summary, "weekly")
+    path = save(summary, "weekly", config)
     record = summary["myRecord"]
     print(f"Week {week}: {summary['myTeam']} ({record.get('wins', 0)}-{record.get('losses', 0)})")
     announce(path)

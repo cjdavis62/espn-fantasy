@@ -46,7 +46,7 @@ from fantasy_report.config import (
     read_cookie_file,
     save_keyring_cookies,
 )
-from fantasy_report.espn import EspnClient, EspnError, Season
+from fantasy_report.espn import EspnClient, EspnError, Season, current_season
 from fantasy_report.myteam import build_my_team, find_team
 from fantasy_report.outlook import playoff_outlook, score_model
 from fantasy_report.report import build_report, positions, read_rosters, write_report
@@ -73,7 +73,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG,
                         help="TOML settings file (default: league.toml)")
     parser.add_argument("--league-id", type=int, help="overrides league_id in the config")
-    parser.add_argument("--season", type=int, help="overrides season in the config")
+    parser.add_argument("--season", type=int, help="overrides season in the config (default: ESPN's current season)")
     parser.add_argument("--week", type=int, help="last week to include (default: last completed week)")
     parser.add_argument("--refresh", action="store_true",
                         help="read every week from ESPN again instead of the saved copies "
@@ -92,7 +92,7 @@ def _config(args: argparse.Namespace) -> Config:
     config_path = args.config
     if config_path == DEFAULT_CONFIG and not config_path.exists():
         config_path = PROJECT_DIR / DEFAULT_CONFIG  # started from another folder
-    return load_config(config_path, league_id=args.league_id, season=args.season)
+    return load_config(config_path, season_lookup=current_season, league_id=args.league_id, season=args.season)
 
 
 def _weeks(season: Season, week: int | None) -> list[int]:

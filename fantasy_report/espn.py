@@ -15,7 +15,8 @@ from pathlib import Path
 
 from .config import Config
 
-API = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}/segments/0/leagues/{league}"
+GAME_API = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl"
+API = GAME_API + "/seasons/{season}/segments/0/leagues/{league}"
 
 # ESPN lineup slot ids -> labels. Bench, IR and anything unknown are not starters.
 SLOT_LABELS = {
@@ -152,6 +153,16 @@ class Season:
             if week <= self.regular_season_weeks
             and all(g.winner != "UNDECIDED" for g in games)
         )
+
+
+def current_season(timeout: int = 30) -> int:
+    """The current fantasy football season, from ESPN (no league or login needed)."""
+    req = urllib.request.Request(GAME_API, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return int(json.loads(resp.read().decode("utf-8"))["currentSeasonId"])
+    except (urllib.error.URLError, TimeoutError, KeyError, ValueError, TypeError) as err:
+        raise EspnError(f"Couldn't read the current season from ESPN ({err}); set season in league.toml.") from err
 
 
 class EspnClient:
