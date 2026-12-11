@@ -168,6 +168,15 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(serve.call_args.kwargs, {"port": 9999, "open_browser": False})
 
 
+class VersionTest(unittest.TestCase):
+    def test_version_flag(self):
+        from fantasy_report import __version__
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit):
+            cli.parse_args(["--version"])
+        self.assertEqual(out.getvalue().strip(), f"fantasy-report {__version__}")
+
+
 class ConfigPathTest(unittest.TestCase):
     def test_default_config_falls_back_to_the_project_folder(self):
         args = cli.parse_args(["--league-id", "5", "--season", "2026"])

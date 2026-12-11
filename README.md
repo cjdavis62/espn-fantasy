@@ -275,6 +275,10 @@ page's tests run its server on a free local port.
 Every push and pull request runs the tests on Linux and Windows with Python
 3.11 to 3.14 ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
 
+## Changes
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
 [MIT](LICENSE). Not affiliated with or endorsed by ESPN or the NFL.

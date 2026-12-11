@@ -34,7 +34,7 @@ if not __package__:
     # make the package importable.
     sys.path.insert(0, str(PROJECT_DIR))
 
-from fantasy_report import output
+from fantasy_report import __version__, output
 from fantasy_report.config import (
     COOKIE_NAMES,
     DEFAULT_CONFIG,
@@ -67,6 +67,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="cookies: delete the cookie file once its cookies are safely in the password store")
     parser.add_argument("--manager", help="myteam: your ESPN display name or first and last name "
                                           "(default: manager in the config)")
+    parser.add_argument("--version", action="version", version=f"fantasy-report {__version__}")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG,
                         help="TOML settings file (default: league.toml)")
     parser.add_argument("--league-id", type=int, help="overrides league_id in the config")

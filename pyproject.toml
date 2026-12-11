@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fantasy-report"
-version = "1.0.0"
+dynamic = ["version"]
 description = "Weekly luck, schedule and scoring report for an ESPN fantasy football league."
 readme = "README.md"
 license = "MIT"
@@ -29,6 +29,9 @@ Repository = "https://github.com/cjdavis62/espn-fantasy"
 
 [tool.setuptools]
 packages = ["fantasy_report"]
+
+[tool.setuptools.dynamic]
+version = {attr = "fantasy_report.__version__"}
 
 [tool.setuptools.package-data]
 fantasy_report = ["web/*.html"]
