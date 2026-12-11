@@ -31,8 +31,8 @@ use it; close it to stop. The page is only reachable from your own computer.
 | Tab | What it does |
 |---|---|
 | **My team** | Your week at a glance: matchup and win chance, who to start (your best lineup by ESPN's projections, and the swaps from the lineup you've set), starters who are out or on a bye, your playoff odds and path, your best pickups and trade ideas. Press **Refresh my team** to update it. |
-| **Run** | Buttons for every task: the weekly report, waiver suggestions, and the older raw-data scripts. Shows each task's progress as it runs. |
-| **Reports** | Everything in `out/`: the report images, tables (click a column to sort) and text summaries. |
+| **Run** | The weekly report and suggestions, with plain-language settings. The older raw-data scripts are under **Advanced**. Shows each task's progress as it runs. |
+| **Reports** | Everything in `out/`, newest week first. A weekly report opens with an **At a glance** summary and links to each section; tables sort by clicking (or Enter on) a column. |
 | **Suggestions** | The three suggested trades, then waiver pickups as one card per team, with a team filter. |
 
 Options: `--port 8800` to use another port, `--no-browser` to not open a tab.

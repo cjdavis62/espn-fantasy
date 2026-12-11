@@ -38,10 +38,10 @@ header { background: var(--surface); border-bottom: 1px solid var(--line); }
 .title-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .sub { color: var(--ink-2); font-size: 14px; }
-nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; }
-nav a { padding: 9px 14px; text-decoration: none; color: var(--ink-2); border-bottom: 2px solid transparent;
+header nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; }
+header nav a { padding: 9px 14px; text-decoration: none; color: var(--ink-2); border-bottom: 2px solid transparent;
   font-weight: 500; white-space: nowrap; }
-nav a.on { color: var(--ink); border-bottom-color: var(--accent); }
+header nav a.on { color: var(--ink); border-bottom-color: var(--accent); }
 main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 60px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
@@ -122,6 +122,22 @@ p.big { font-size: 22px; font-weight: 600; margin: 6px 0; }
 p.big small { font-size: 14px; font-weight: 400; color: var(--ink-2); }
 .players.warn li { color: var(--warn); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px;
+  padding: 10px 14px; border-radius: var(--radius); border: 1px solid var(--down); color: var(--ink);
+  background: color-mix(in srgb, var(--down) 10%, var(--surface)); }
+.notice[hidden] { display: none; }
+details.advanced { margin-top: 16px; }
+details.advanced summary { cursor: pointer; font-weight: 600; }
+details.advanced[open] summary { margin-bottom: 10px; }
+.glance { margin-top: 16px; padding: 12px 16px; background: var(--surface-2); border-radius: 8px; }
+.glance h3 { margin: 0 0 6px; font-size: 15px; }
+.glance ul { margin: 0; padding-left: 18px; }
+.jump { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; font-size: 14px; }
+figure { margin: 0; }
+figcaption { margin-top: 4px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+th[aria-sort="ascending"]::after { content: " ▲"; }
+th[aria-sort="descending"]::after { content: " ▼"; }
 @media (max-width: 760px) { .reports { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .trade-sides { grid-template-columns: 1fr; } }
 </style>
@@ -142,6 +158,7 @@ p.big small { font-size: 14px; font-weight: 400; color: var(--ink-2); }
   </div>
 </header>
 <main>
+  <div id="notice" class="notice" role="alert" hidden><span id="notice-text"></span> <button class="secondary" id="notice-close" aria-label="Dismiss message">Dismiss</button></div>
   <!-- My team -->
   <div id="tab-myteam" hidden>
     <div class="toolbar">
@@ -157,31 +174,37 @@ p.big small { font-size: 14px; font-weight: 400; color: var(--ink-2); }
     <div class="grid">
       <div class="card">
         <h2>Weekly report</h2>
-        <p class="desc">Schedule luck, points per game, strength by position, the schedule randomizer, schedule swap grid, strength of schedule, consistency, and lineup calls (points left on the bench).</p>
+        <p class="desc">Playoff outlook, schedule luck, points per game, strength by position, the schedule randomizer, schedule swap, strength of schedule, consistency, and lineup calls (points left on the bench).</p>
         <div class="row">
-          <div class="field">Through week<select id="r-week"><option value="latest">Latest finished</option></select></div>
-          <div class="field">Random schedules<input id="r-sims" type="number" min="0" max="200000" step="1000" value="10000"></div>
+          <label class="field">Through week<select id="r-week"><option value="latest">Latest finished</option></select></label>
+          <label class="field">Schedule randomizer<select id="r-sims">
+            <option value="2000">Quick (2,000 schedules)</option>
+            <option value="10000" selected>Standard (10,000)</option>
+            <option value="50000">Thorough (50,000, slower)</option>
+            <option value="0">Off</option>
+          </select></label>
         </div>
-        <label class="check"><input id="r-pos" type="checkbox" checked> Include strength by position and lineup calls (one request per week)</label>
+        <label class="check"><input id="r-pos" type="checkbox" checked> Include lineup calls and strength by position</label>
+        <p class="hint" id="r-pos-hint">Reads every finished week's lineups from ESPN. The first run takes longer; after that, finished weeks are saved and only the new week is read.</p>
         <button data-run="report">Generate report</button>
       </div>
       <div class="card">
         <h2>Suggestions</h2>
         <p class="desc">The three best trades in the league (both sides must improve), and for every team the free agents that would most improve its best lineup.</p>
-        <label class="check"><input id="s-pos" type="checkbox" checked> Show each team's rank at the position</label>
+        <label class="check"><input id="s-pos" type="checkbox" checked> Show each team's rank at the pickup's position</label>
+        <p class="hint">Uses the same saved weekly lineups as the report, so it's quick once a report has run.</p>
         <button data-run="suggestions">Find trades &amp; pickups</button>
       </div>
-      <div class="card">
-        <h2>Raw data</h2>
-        <p class="desc">The original scripts: JSON snapshots and a text digest.</p>
-        <div class="buttons tools">
-          <button class="secondary" data-run="league_snapshot">League snapshot</button>
-          <button class="secondary" data-run="overview">Rosters &amp; free agents</button>
-          <button class="secondary" data-run="digest">Text digest</button>
-        </div>
-        <p class="hint">The digest reads the latest rosters &amp; free agents snapshot.</p>
-      </div>
     </div>
+    <details class="card advanced">
+      <summary>Advanced: raw data</summary>
+      <p class="desc">The original scripts: ESPN's data as JSON snapshots, and a text digest of the latest rosters snapshot.</p>
+      <div class="buttons tools">
+        <button class="secondary" data-run="league_snapshot">League snapshot</button>
+        <button class="secondary" data-run="overview">Rosters &amp; free agents</button>
+        <button class="secondary" data-run="digest">Text digest</button>
+      </div>
+    </details>
     <div class="card job" id="job" hidden>
       <div class="job-head">
         <strong id="job-title"></strong>
@@ -249,7 +272,10 @@ function route() {
   const [tab, ...rest] = (location.hash.slice(1) || "myteam").split("/");
   const name = decodeURIComponent(rest.join("/"));
   for (const t of ["myteam", "run", "reports", "suggestions"]) $(`#tab-${t}`).hidden = t !== tab;
-  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
+  document.querySelectorAll("header nav a").forEach((a) => {
+    a.classList.toggle("on", a.dataset.tab === tab);
+    if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
   if (tab === "myteam") showMyTeam();
   if (tab === "reports") showReports(name);
   if (tab === "suggestions") showSuggestions(name);
@@ -272,8 +298,18 @@ async function loadLeague() {
     for (const w of [...weeks].reverse()) sel.insertAdjacentHTML("beforeend", `<option value="${w}">Week ${w}</option>`);
   } catch (e) {
     $("#league-sub").innerHTML = `<span class="error">Couldn't reach the league: ${esc(e.message)}</span>`;
+    // Still let a week be chosen: saved weeks work without ESPN.
+    const sel = $("#r-week");
+    for (let w = 18; w >= 1; w--) sel.insertAdjacentHTML("beforeend", `<option value="${w}">Week ${w}</option>`);
   }
 }
+
+/* ---------- messages ---------- */
+function notify(message) {
+  $("#notice-text").textContent = message;
+  $("#notice").hidden = false;
+}
+$("#notice-close").addEventListener("click", () => { $("#notice").hidden = true; });
 
 /* ---------- running tasks ---------- */
 document.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", () => run(b.dataset.run)));
@@ -296,7 +332,7 @@ async function run(task) {
     renderJob(await api("/api/run", { task, options }));
     poll();
   } catch (e) {
-    alert(e.message);
+    notify(`Couldn't start ${TASK_NAMES[task] || task}: ${e.message}`);
   }
 }
 
@@ -345,16 +381,57 @@ async function refreshOutputs() {
 }
 
 const GROUPS = [["report", "Weekly reports"], ["suggestions", "Suggestions"], ["myteam", "My team"], ["digest", "Digests"], ["raw", "Raw data"], ["other", "Other"]];
+// Readable titles: "report-week13" -> "Weekly report · week 13".
+function title(name) {
+  const m = /^(report|suggestions|myteam)-week(\d+)$/.exec(name);
+  if (!m) return name;
+  return `${{ report: "Weekly report", suggestions: "Suggestions", myteam: "My team" }[m[1]]} · week ${m[2]}`;
+}
 function renderList(selected) {
   const list = $("#out-list");
   if (!outputs.length) { list.innerHTML = `<p class="empty" style="padding:8px">Nothing yet. Run a task first.</p>`; return; }
-  list.innerHTML = GROUPS.map(([kind, title]) => {
-    const items = outputs.filter((o) => o.kind === kind);
+  list.innerHTML = `<nav aria-label="Saved results">` + GROUPS.map(([kind, heading]) => {
+    const week = (o) => Number((/-week(\d+)$/.exec(o.name) || [])[1] || 0);
+    const items = outputs.filter((o) => o.kind === kind).sort((x, y) => week(y) - week(x));  // newest week first
     if (!items.length) return "";
-    return `<h3>${title}</h3>` + items.map((o) =>
-      `<a href="#reports/${encodeURIComponent(o.name)}" class="${o.name === selected ? "on" : ""}">${esc(o.name)}<small>${ago(o.modified)}</small></a>`
+    return `<h3>${heading}</h3>` + items.map((o) =>
+      `<a href="#reports/${encodeURIComponent(o.name)}" class="${o.name === selected ? "on" : ""}" ${o.name === selected ? 'aria-current="page"' : ""}>${esc(title(o.name))}<small>${ago(o.modified)}</small></a>`
     ).join("");
-  }).join("");
+  }).join("") + `</nav>`;
+}
+
+// What each chart shows, for screen readers and as a caption.
+const CHARTS = {
+  report: "Schedule luck, points per game and strength by position for every team",
+  outlook: "Playoff odds now, and after a win or a loss next week",
+  schedules: "Schedule randomizer: how often each team finishes in each place with other schedules",
+  swap: "Schedule swap: each team's record with every other team's schedule",
+  strength: "Strength of schedule: points opponents scored against each team",
+  consistency: "Consistency: every weekly score, steadiest team first",
+  lineups: "Lineup calls: points left on the bench and lost to injuries",
+};
+const SECTION_NAMES = { report: "Overview", outlook: "Playoff outlook", schedules: "Schedule randomizer", swap: "Schedule swap",
+  strength: "Strength of schedule", consistency: "Consistency", lineups: "Lineup calls", summary: "Summary (text)", analysis: "All data (JSON)" };
+
+// Headline facts from analysis.json, shown above a weekly report.
+function glance(a) {
+  const name = Object.fromEntries(a.teams.map((t) => [t.id, t.label]));
+  const by = (key, dir = 1) => [...a.summary].sort((x, y) => dir * (y[key] - x[key]));
+  const lucky = by("luck_wins")[0], unlucky = by("luck_wins", -1)[0], top = by("avg_points")[0];
+  const facts = [
+    `<li><strong>Top scorer:</strong> ${esc(name[top.team_id])}, ${fmt(top.avg_points)} points per game.</li>`,
+    `<li><strong>Luckiest:</strong> ${esc(name[lucky.team_id])}, ${lucky.luck_wins >= 0 ? "+" : ""}${fmt(lucky.luck_wins)} wins more than their scoring earned.</li>`,
+    `<li><strong>Unluckiest:</strong> ${esc(name[unlucky.team_id])}, ${fmt(unlucky.luck_wins)} wins.</li>`,
+  ];
+  const o = a.outlook;
+  if (o && o.weeks_left.length) {
+    const open = o.teams.filter((t) => t.playoff_odds > 0 && t.playoff_odds < 1);
+    const clinched = o.teams.filter((t) => t.playoff_odds === 1).map((t) => name[t.team_id]);
+    if (clinched.length) facts.push(`<li><strong>Clinched:</strong> ${clinched.map(esc).join(", ")}.</li>`);
+    if (open.length) facts.push(`<li><strong>Still racing:</strong> ${open.map((t) => `${esc(name[t.team_id])} ${pct(t.playoff_odds)}`).join(", ")}.</li>`);
+  }
+  if (a.randomizer && a.randomizer.fit) facts.push(`<li><strong>Standings:</strong> ${esc(a.randomizer.fit.verdict)} for random schedules (p = ${a.randomizer.fit.p_value.toFixed(2)}).</li>`);
+  return `<section class="glance" aria-label="At a glance"><h3>At a glance</h3><ul>${facts.join("")}</ul></section>`;
 }
 
 async function showReports(name) {
@@ -371,34 +448,54 @@ async function showReports(name) {
   const base = item.folder ? [item.name] : [];
   const files = item.files;
   // Images first, in reading order; then text, tables and JSON.
-  const IMAGES = ["report", "schedules", "swap", "strength", "consistency", "lineups"];
+  const IMAGES = ["report", "outlook", "schedules", "swap", "strength", "consistency", "lineups"];
+  const stemOf = (f) => f.name.slice(0, f.name.lastIndexOf("."));
   const order = (f) => {
-    const ext = f.name.slice(f.name.lastIndexOf(".")), stem = f.name.slice(0, f.name.lastIndexOf("."));
+    const ext = f.name.slice(f.name.lastIndexOf("."));
     const kind = [".png", ".txt", ".csv", ".json"].indexOf(ext);
-    const rank = IMAGES.indexOf(stem);
+    const rank = IMAGES.indexOf(stemOf(f));
     return kind * 100 + (rank < 0 ? 50 : rank);
   };
-  let html = `<h2>${esc(item.name)}</h2><div class="sub">Updated ${ago(item.modified)}</div>
-    <div class="files" style="margin-top:10px">${files.map((f) => `<a href="${fileUrl(...base, f.name)}" target="_blank">${esc(f.name)}</a>`).join("")}</div>`;
+  const sorted = [...files].sort((a, b) => order(a) - order(b));
+  const sectionId = (f) => "sec-" + f.name.replace(/[^a-z0-9]/gi, "-");
+  const jump = sorted.filter((f) => /\.(png|txt)$/.test(f.name) || f.name === "analysis.json");
+  let html = `<h2>${esc(title(item.name))}</h2><div class="sub">Updated ${ago(item.modified)}</div>
+    <div class="files" style="margin-top:10px" aria-label="Download files">${files.map((f) => `<a href="${fileUrl(...base, f.name)}" target="_blank">${esc(f.name)}</a>`).join("")}</div>
+    <div id="glance"></div>`;
+  if (jump.length > 2) html += `<nav class="jump" aria-label="Sections">${jump.map((f) => `<a href="#" data-jump="${sectionId(f)}">${esc(SECTION_NAMES[stemOf(f)] || f.name)}</a>`).join("")}</nav>`;
   if (item.kind === "suggestions") html += `<p style="margin-top:14px"><a href="#suggestions/${encodeURIComponent(item.name)}">View as cards →</a></p>`;
-  for (const f of [...files].sort((a, b) => order(a) - order(b))) {
+  if (item.kind === "myteam") html += `<p style="margin-top:14px"><a href="#myteam">Open My team →</a></p>`;
+  for (const f of sorted) {
     const url = fileUrl(...base, f.name);
     const ext = f.name.slice(f.name.lastIndexOf(".")).toLowerCase();
-    html += `<section data-file="${esc(f.name)}"><h3>${esc(f.name)} <a href="${url}" target="_blank">Open</a></h3>`;
-    if (ext === ".png" || ext === ".jpg") html += `<img src="${url}?t=${Math.round(item.modified)}" alt="${esc(f.name)}" loading="lazy">`;
-    else html += `<div class="loading empty">Loading…</div>`;
+    html += `<section id="${sectionId(f)}" data-file="${esc(f.name)}"><h3>${esc(f.name)} <a href="${url}" target="_blank">Open</a></h3>`;
+    if (ext === ".png" || ext === ".jpg") {
+      const alt = CHARTS[stemOf(f)] || f.name;
+      html += `<figure><img src="${url}?t=${Math.round(item.modified)}" alt="${esc(alt)}" loading="lazy"><figcaption class="note">${esc(alt)}. The numbers are in the matching .csv below.</figcaption></figure>`;
+    } else html += `<div class="loading empty">Loading…</div>`;
     html += `</section>`;
   }
   v.innerHTML = html;
-  for (const sec of v.querySelectorAll("section")) {
+  v.querySelectorAll("[data-jump]").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault();
+    const target = document.getElementById(a.dataset.jump);
+    target.scrollIntoView({ behavior: "smooth" });
+    target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+  }));
+  if (files.some((f) => f.name === "analysis.json")) {
+    fetch(fileUrl(...base, "analysis.json") + "?t=" + Math.round(item.modified)).then((r) => r.json())
+      .then((a) => { $("#glance").innerHTML = glance(a); }).catch(() => {});
+  }
+  for (const sec of v.querySelectorAll("section[data-file]")) {
     const f = sec.dataset.file, ext = f.slice(f.lastIndexOf(".")).toLowerCase();
     if (![".txt", ".csv", ".json"].includes(ext)) continue;
     const slot = sec.querySelector(".loading");
     const size = files.find((x) => x.name === f).size;
     if (size > 400000) { slot.textContent = "Large file: use Open."; continue; }
     fetch(fileUrl(...base, f)).then((r) => r.text()).then((text) => {
-      if (ext === ".csv") { slot.outerHTML = csvTable(text); wireSort(sec); }
-      else slot.outerHTML = `<pre class="text">${esc(ext === ".json" ? prettyJson(text) : text)}</pre>`;
+      if (ext === ".csv") { slot.outerHTML = csvTable(text, f); wireSort(sec); }
+      else slot.outerHTML = `<pre class="text" tabindex="0">${esc(ext === ".json" ? prettyJson(text) : text)}</pre>`;
     });
   }
 }
@@ -418,30 +515,36 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c !== ""));
 }
 const isNum = (s) => s !== "" && !isNaN(Number(s));
-function csvTable(text) {
+function csvTable(text, caption = "") {
   const [head, ...body] = parseCsv(text);
   if (!head) return `<p class="empty">Empty file.</p>`;
   const numeric = head.map((_, j) => body.length && body.every((r) => r[j] === "" || isNum(r[j])));
   const signed = head.map((h) => /^(?!faced).*(vs_league|diff|gain)/.test(h));
-  return `<div class="table-wrap"><table><thead><tr>${head.map((h, j) => `<th class="${numeric[j] ? "num" : ""}" data-col="${j}">${esc(h.replace(/_/g, " "))}</th>`).join("")}</tr></thead>
+  // Signed columns show "+" on gains, so they don't rely on color alone.
+  const show = (c, j) => signed[j] && isNum(c) && Number(c) > 0 ? "+" + c : c;
+  return `<div class="table-wrap"><table>${caption ? `<caption class="visually-hidden">${esc(caption)}</caption>` : ""}<thead><tr>${head.map((h, j) => `<th scope="col" class="${numeric[j] ? "num" : ""}" data-col="${j}" tabindex="0" aria-sort="none">${esc(h.replace(/_/g, " "))}</th>`).join("")}</tr></thead>
     <tbody>${body.map((r) => `<tr>${r.map((c, j) => {
       const cls = [numeric[j] ? "num" : "", signed[j] && isNum(c) ? (Number(c) > 0 ? "pos" : Number(c) < 0 ? "neg" : "") : ""].join(" ");
-      return `<td class="${cls}">${esc(c)}</td>`;
+      return `<td class="${cls}" data-value="${esc(c)}">${esc(show(c, j))}</td>`;
     }).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 function wireSort(root) {
-  root.querySelectorAll("th").forEach((th) => th.addEventListener("click", () => {
-    const tbody = th.closest("table").querySelector("tbody");
-    const j = Number(th.dataset.col), dir = th.dataset.dir === "asc" ? "desc" : "asc";
-    root.querySelectorAll("th").forEach((x) => delete x.dataset.dir);
-    th.dataset.dir = dir;
-    const rows = [...tbody.rows].sort((a, b) => {
-      const x = a.cells[j].textContent, y = b.cells[j].textContent;
-      const c = isNum(x) && isNum(y) ? Number(x) - Number(y) : x.localeCompare(y);
-      return dir === "asc" ? c : -c;
-    });
-    rows.forEach((r) => tbody.appendChild(r));
-  }));
+  root.querySelectorAll("th[data-col]").forEach((th) => {
+    const sort = () => {
+      const tbody = th.closest("table").querySelector("tbody");
+      const j = Number(th.dataset.col), dir = th.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
+      root.querySelectorAll("th[data-col]").forEach((x) => x.setAttribute("aria-sort", "none"));
+      th.setAttribute("aria-sort", dir);
+      const rows = [...tbody.rows].sort((a, b) => {
+        const x = a.cells[j].dataset.value ?? a.cells[j].textContent, y = b.cells[j].dataset.value ?? b.cells[j].textContent;
+        const c = isNum(x) && isNum(y) ? Number(x) - Number(y) : x.localeCompare(y);
+        return dir === "ascending" ? c : -c;
+      });
+      rows.forEach((r) => tbody.appendChild(r));
+    };
+    th.addEventListener("click", sort);
+    th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sort(); } });
+  });
 }
 
 /* ---------- my team ---------- */
