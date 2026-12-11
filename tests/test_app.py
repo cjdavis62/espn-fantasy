@@ -48,8 +48,9 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(self.app.command_for("league_snapshot", {})[-1], "fetch_league.py")
         self.assertEqual(self.app.command_for("overview", {})[-1], "fetch_overview.py")
         self.assertEqual(self.app.command_for("digest", {})[-1], "digest.py")
-        self.assertEqual(self.app.command_for("my_team", {"manager": "  Pat  "})[-2:], ["fetch_weekly.py", "Pat"])
-        self.assertEqual(self.app.command_for("my_team", {})[-1], "fetch_weekly.py")
+        self.assertEqual(self.app.command_for("myteam", {"manager": "  Pat  "})[-2:], ["--manager", "Pat"])
+        self.assertEqual(self.app.command_for("myteam", {})[4:6], ["myteam", "--league-id"])
+        self.assertNotIn("--manager", self.app.command_for("myteam", {}))
         with self.assertRaisesRegex(ValueError, "Unknown task"):
             self.app.command_for("rm", {})
 

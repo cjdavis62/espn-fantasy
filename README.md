@@ -30,6 +30,7 @@ use it; close it to stop. The page is only reachable from your own computer.
 
 | Tab | What it does |
 |---|---|
+| **My team** | Your week at a glance: matchup and win chance, who to start (your best lineup by ESPN's projections, and the swaps from the lineup you've set), starters who are out or on a bye, your playoff odds and path, your best pickups and trade ideas. Press **Refresh my team** to update it. |
 | **Run** | Buttons for every task: the weekly report, waiver suggestions, and the older raw-data scripts. Shows each task's progress as it runs. |
 | **Reports** | Everything in `out/`: the report images, tables (click a column to sort) and text summaries. |
 | **Suggestions** | The three suggested trades, then waiver pickups as one card per team, with a team filter. |
@@ -176,6 +177,7 @@ python -m fantasy_report --skip-positions     # faster: skips strength by positi
 python -m fantasy_report --simulations 50000  # more random schedules (0 skips the randomizer)
 python -m fantasy_report --refresh           # re-read finished weeks from ESPN (after stat corrections)
 python -m fantasy_report suggestions          # three trade ideas and waiver pickups for every team
+python -m fantasy_report myteam               # your week: start/sit, matchup, playoff path, pickups, trades
 python -m fantasy_report app                  # the control page
 ```
 
@@ -220,6 +222,7 @@ read the same `league.toml` and `ids.txt`.
 | `fantasy_report/stats.py` | records, luck, points by position (including the flex rule), schedule swap, strength of schedule, consistency |
 | `fantasy_report/schedules.py` | the schedule randomizer |
 | `fantasy_report/outlook.py` | playoff outlook, if-win / if-lose odds and the rooting guide |
+| `fantasy_report/myteam.py` | your week: finding your team, start/sit, the matchup and win probability |
 | `fantasy_report/lineups.py` | lineup calls (points left on the bench) and starters hurt in game |
 | `fantasy_report/nfl.py` | in-game injuries from ESPN's NFL play-by-play |
 | `fantasy_report/suggestions.py` | waiver suggestions and the best-lineup builder |

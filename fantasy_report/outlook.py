@@ -14,6 +14,7 @@ Pure functions: no network, no files.
 """
 from __future__ import annotations
 
+import math
 import random
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -67,6 +68,22 @@ class Outlook:
         return next(t for t in self.teams if t.team_id == team_id)
 
 
+def score_model(scores: dict[int, list[float]]) -> tuple[dict[int, float], float]:
+    """Each team's expected weekly score (its average pulled SHRINK of the way to the league's)
+    and the league's typical week-to-week spread (at least MIN_SPREAD)."""
+    all_scores = [s for team in scores.values() for s in team]
+    league_avg = mean(all_scores) if all_scores else 100.0
+    spreads = [pstdev(team) for team in scores.values() if len(team) > 1]
+    spread = max(mean(spreads) if spreads else 0.0, MIN_SPREAD)
+    expected = {t: (1 - SHRINK) * (mean(s) if s else league_avg) + SHRINK * league_avg for t, s in scores.items()}
+    return expected, spread
+
+
+def win_probability(mine: float, theirs: float, spread: float) -> float:
+    """Chance of outscoring an opponent when both scores vary by `spread` around these projections."""
+    return 0.5 * (1 + math.erf((mine - theirs) / (2 * spread)))  # difference of two normals: sd = spread * sqrt 2
+
+
 def _standings(wins: dict[int, float], points: dict[int, float]) -> list[int]:
     """Team ids by wins, then points scored."""
     return sorted(wins, key=lambda t: (-wins[t], -points[t], t))
@@ -99,12 +116,7 @@ def playoff_outlook(games: list[Game], played: list[int], last_regular_week: int
             remaining[g.week].append((g.home_id, g.away_id))
 
     teams = sorted(wins)
-    all_scores = [s for t in teams for s in scores[t]]
-    league_avg = mean(all_scores) if all_scores else 100.0
-    spreads = [pstdev(scores[t]) for t in teams if len(scores[t]) > 1]
-    spread = max(mean(spreads) if spreads else 0.0, MIN_SPREAD)
-    expected = {t: (1 - SHRINK) * (mean(scores[t]) if scores[t] else league_avg) + SHRINK * league_avg
-                for t in teams}
+    expected, spread = score_model({t: scores[t] for t in teams})
 
     weeks_left = sorted(remaining)
     # Next week's head-to-head games: each team's own game and the ones it roots in.

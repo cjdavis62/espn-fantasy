@@ -75,8 +75,9 @@ def _tradeable(p: Player, min_games: int) -> bool:
 
 def suggest_trades(rosters: dict[int, list[Player]], free_agents: list[Player],
                    slot_counts: dict[str, int], count: int = 3, min_gain: float = 1.0,
-                   fairness: float = 0.15, min_games: int = 3) -> list[Trade]:
-    """The `count` best trades in the league, best first (maybe fewer, or none)."""
+                   fairness: float = 0.15, min_games: int = 3, team: int | None = None) -> list[Trade]:
+    """The `count` best trades in the league, best first (maybe fewer, or none). With `team`, only
+    trades that team is in, each with a different partner; it is always side `a`."""
     available = [p for p in free_agents if p.injury not in UNAVAILABLE and p.position in
                  (*TRADE_POSITIONS, "K", "D/ST")]
     replacement = {pos: max((value(p) for p in available if p.position == pos), default=0.0)
@@ -111,7 +112,10 @@ def suggest_trades(rosters: dict[int, list[Player]], free_agents: list[Player],
         return [[p] for p in players] + [list(c) for c in combinations(players, 2)]
 
     found: list[Trade] = []
-    for a, b in combinations(sorted(rosters), 2):
+    pairs = combinations(sorted(rosters), 2)
+    if team is not None:
+        pairs = [(team, other) for other in sorted(rosters) if other != team]
+    for a, b in pairs:
         for give_a in packages(pieces[a]):
             for give_b in packages(pieces[b]):
                 if len(give_a) + len(give_b) > 3:
@@ -134,7 +138,7 @@ def suggest_trades(rosters: dict[int, list[Player]], free_agents: list[Player],
         if trade.a.team_id in teams or trade.b.team_id in teams:
             continue
         picked.append(trade)
-        teams |= {trade.a.team_id, trade.b.team_id}
+        teams |= {trade.b.team_id} if team is not None else {trade.a.team_id, trade.b.team_id}
         if len(picked) == count:
             break
     return picked

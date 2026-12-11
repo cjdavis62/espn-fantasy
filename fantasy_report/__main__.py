@@ -22,6 +22,7 @@ Suggestions (waiver pickups and three trade ideas) go to <output_dir>/suggestion
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -35,19 +36,24 @@ if not __package__:
 from fantasy_report import output
 from fantasy_report.config import DEFAULT_CONFIG, Config, ConfigError, load_config
 from fantasy_report.espn import EspnClient, EspnError, Season
+from fantasy_report.myteam import build_my_team, find_team
+from fantasy_report.outlook import playoff_outlook, score_model
 from fantasy_report.report import build_report, positions, read_rosters, write_report
+from fantasy_report.stats import weekly_scores
 from fantasy_report.suggestions import waiver_suggestions
 from fantasy_report.text import announce
 from fantasy_report.trades import suggest_trades
 
-TASKS = ("report", "suggestions", "app")
+TASKS = ("report", "suggestions", "myteam", "app")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m fantasy_report",
                                      description="Weekly luck and scoring report for an ESPN league.")
     parser.add_argument("task", nargs="?", default="report", choices=TASKS,
-                        help="report (default), suggestions, or app (the control page)")
+                        help="report (default), suggestions, myteam (your week), or app (the control page)")
+    parser.add_argument("--manager", help="myteam: your ESPN display name or first and last name "
+                                          "(default: manager in the config)")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG,
                         help="TOML settings file (default: league.toml)")
     parser.add_argument("--league-id", type=int, help="overrides league_id in the config")
@@ -133,6 +139,40 @@ def run_suggestions(args: argparse.Namespace) -> Path:
     return out
 
 
+def run_my_team(args: argparse.Namespace) -> Path:
+    config = _config(args)
+    client = _client(config, args)
+    print("Reading the league from ESPN...", flush=True)
+    season = client.season()
+    team = find_team(season.teams, args.manager or config.manager)
+    period = season.current_period
+    print(f"Reading rosters and free agents for {team.label}'s week {period}...", flush=True)
+    rosters = client.rosters(period)
+    free_agents = client.free_agents(period)
+    played = season.completed_weeks()
+    scores: dict[int, list[float]] = {t: [] for t in season.teams}
+    for week in weekly_scores(season.games, played).values():
+        for t, points in week.items():
+            scores.setdefault(t, []).append(points)
+    _, spread = score_model(scores)
+    outlook = playoff_outlook(season.games, played, season.regular_season_weeks, season.playoff_teams, seed=args.seed)
+    print("Looking for pickups and trades...", flush=True)
+    pickups = waiver_suggestions({team.team_id: rosters.get(team.team_id, [])}, free_agents, season.lineup_slots,
+                                 periods_left=season.periods_left)[team.team_id]
+    trades = suggest_trades(rosters, free_agents, season.lineup_slots, count=2, team=team.team_id)
+    mine = build_my_team(team, season, rosters, spread, outlook.team(team.team_id), pickups, trades)
+
+    labels = {t.team_id: t.label for t in season.teams.values()}
+    out = config.output_dir / f"myteam-week{period}"
+    out.mkdir(parents=True, exist_ok=True)
+    text = output.myteam_text(mine, labels)
+    (out / "summary.txt").write_text(text, encoding="utf-8")
+    (out / "myteam.json").write_text(json.dumps(output.myteam_json(mine, labels), indent=2), encoding="utf-8")
+    print(f"\n{text}")
+    announce(out)
+    return out
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     try:
@@ -141,6 +181,8 @@ def main(argv: list[str] | None = None) -> None:
             serve(_config(args), port=args.port, open_browser=not args.no_browser)
         elif args.task == "suggestions":
             run_suggestions(args)
+        elif args.task == "myteam":
+            run_my_team(args)
         else:
             run_report(args)
     except (ConfigError, EspnError) as err:

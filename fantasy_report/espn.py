@@ -53,6 +53,12 @@ class Team:
     name: str       # the team name set in ESPN
     owner: str      # owner's ESPN display name
     label: str      # short name used on charts (nickname or first name)
+    owner_name: str = ""  # owner's first and last name, when ESPN shares it
+
+    def is_managed_by(self, manager: str) -> bool:
+        """Does `manager` (an ESPN display name or first and last name, any case) own this team?"""
+        wanted = manager.strip().lower()
+        return bool(wanted) and wanted in {self.owner.lower(), self.owner_name.lower()}
 
 
 @dataclass(frozen=True)
@@ -346,7 +352,8 @@ def _teams(data: dict, nicknames: dict[str, str]) -> dict[int, Team]:
         if first and first_names.count(first) > 1 and owner.get("lastName"):
             first = f"{first} {owner['lastName'][0]}."
         label = nicknames.get(display) or first or display or f"Team {t['id']}"
-        teams[t["id"]] = Team(t["id"], team_name(t), display, label)
+        full = f"{owner.get('firstName', '')} {owner.get('lastName', '')}".strip()
+        teams[t["id"]] = Team(t["id"], team_name(t), display, label, full)
     return teams
 
 

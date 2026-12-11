@@ -87,9 +87,9 @@ class App:
             return py + ["fetch_overview.py"]
         if task == "digest":
             return py + ["digest.py"]
-        if task == "my_team":
+        if task == "myteam":
             name = str(options.get("manager", "")).strip()[:80]
-            return py + ["fetch_weekly.py"] + ([name] if name else [])
+            return py + ["-m", "fantasy_report", "myteam", *base] + (["--manager", name] if name else [])
         raise ValueError(f"Unknown task {task!r}")
 
     def start(self, task: str, options: dict) -> Job:
@@ -177,7 +177,7 @@ class App:
 
 
 def _kind(name: str) -> str:
-    for prefix, kind in (("report-", "report"), ("suggestions-", "suggestions"),
+    for prefix, kind in (("report-", "report"), ("suggestions-", "suggestions"), ("myteam-", "myteam"),
                          ("digest-", "digest"), ("overview-", "raw"), ("league-", "raw"),
                          ("weekly-", "raw")):
         if name.startswith(prefix):

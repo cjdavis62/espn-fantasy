@@ -113,6 +113,15 @@ h2.section { font-size: 18px; margin: 0 0 4px; }
 .players li { padding: 2px 0; }
 .players .note { white-space: nowrap; }
 .trade-gain { font-size: 14px; margin-bottom: 2px; }
+.scoreline { display: flex; align-items: baseline; gap: 18px; margin: 8px 0 4px; }
+.scoreline span { display: flex; flex-direction: column; }
+.scoreline strong { font-size: 30px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.scoreline small { color: var(--ink-2); font-size: 13px; }
+.scoreline .vs { color: var(--muted); }
+p.big { font-size: 22px; font-weight: 600; margin: 6px 0; }
+p.big small { font-size: 14px; font-weight: 400; color: var(--ink-2); }
+.players.warn li { color: var(--warn); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 760px) { .reports { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .trade-sides { grid-template-columns: 1fr; } }
 </style>
@@ -125,6 +134,7 @@ h2.section { font-size: 18px; margin: 0 0 4px; }
       <span class="sub" id="league-sub">Loading league…</span>
     </div>
     <nav>
+      <a href="#myteam" data-tab="myteam">My team</a>
       <a href="#run" data-tab="run">Run</a>
       <a href="#reports" data-tab="reports">Reports</a>
       <a href="#suggestions" data-tab="suggestions">Suggestions</a>
@@ -132,6 +142,16 @@ h2.section { font-size: 18px; margin: 0 0 4px; }
   </div>
 </header>
 <main>
+  <!-- My team -->
+  <div id="tab-myteam" hidden>
+    <div class="toolbar">
+      <div class="field" style="min-width:260px">Your name or ESPN display name<input id="mt-name" type="text" autocomplete="off" placeholder="Optional if set in league.toml"></div>
+      <button data-run="myteam">Refresh my team</button>
+      <span class="sub" id="mt-updated"></span>
+    </div>
+    <div id="mt-body"><p class="empty">Loading…</p></div>
+  </div>
+
   <!-- Run -->
   <div id="tab-run" hidden>
     <div class="grid">
@@ -159,8 +179,6 @@ h2.section { font-size: 18px; margin: 0 0 4px; }
           <button class="secondary" data-run="overview">Rosters &amp; free agents</button>
           <button class="secondary" data-run="digest">Text digest</button>
         </div>
-        <div class="field" style="margin-top:14px">Manager name (for "My team")<input id="m-name" type="text" placeholder="Your name (or set manager in league.toml)"></div>
-        <button class="secondary" data-run="my_team">My team this week</button>
         <p class="hint">The digest reads the latest rosters &amp; free agents snapshot.</p>
       </div>
     </div>
@@ -198,7 +216,7 @@ h2.section { font-size: 18px; margin: 0 0 4px; }
 <script>
 const TASK_NAMES = {
   report: "Weekly report", suggestions: "Trades & pickups", league_snapshot: "League snapshot",
-  overview: "Rosters & free agents", digest: "Text digest", my_team: "My team this week",
+  overview: "Rosters & free agents", digest: "Text digest", myteam: "My team",
 };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -228,10 +246,11 @@ const ago = (t) => {
 
 /* ---------- tabs ---------- */
 function route() {
-  const [tab, ...rest] = (location.hash.slice(1) || "run").split("/");
+  const [tab, ...rest] = (location.hash.slice(1) || "myteam").split("/");
   const name = decodeURIComponent(rest.join("/"));
-  for (const t of ["run", "reports", "suggestions"]) $(`#tab-${t}`).hidden = t !== tab;
+  for (const t of ["myteam", "run", "reports", "suggestions"]) $(`#tab-${t}`).hidden = t !== tab;
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
+  if (tab === "myteam") showMyTeam();
   if (tab === "reports") showReports(name);
   if (tab === "suggestions") showSuggestions(name);
 }
@@ -259,7 +278,7 @@ async function loadLeague() {
 /* ---------- running tasks ---------- */
 document.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", () => run(b.dataset.run)));
 $("#job-stop").addEventListener("click", () => api("/api/stop", {}).catch(() => {}));
-$("#m-name").value = store.get("manager") || "";
+$("#mt-name").value = store.get("manager") || "";
 
 async function run(task) {
   const options = {};
@@ -269,8 +288,8 @@ async function run(task) {
     options.skip_positions = !$("#r-pos").checked;
   } else if (task === "suggestions") {
     options.skip_positions = !$("#s-pos").checked;
-  } else if (task === "my_team") {
-    options.manager = $("#m-name").value.trim();
+  } else if (task === "myteam") {
+    options.manager = $("#mt-name").value.trim();
     store.set("manager", options.manager);
   }
   try {
@@ -302,7 +321,7 @@ function renderJob(job) {
   $("#job-stop").hidden = job.status !== "running";
   const open = $("#job-open");
   open.hidden = !(job.status === "done" && job.output);
-  if (job.output) open.href = (job.task === "suggestions" ? "#suggestions/" : "#reports/") + encodeURIComponent(job.output);
+  if (job.output) open.href = job.task === "myteam" ? "#myteam" : (job.task === "suggestions" ? "#suggestions/" : "#reports/") + encodeURIComponent(job.output);
   document.querySelectorAll("[data-run]").forEach((b) => (b.disabled = job.status === "running"));
 }
 
@@ -322,9 +341,10 @@ async function refreshOutputs() {
   const [tab, ...rest] = location.hash.slice(1).split("/");
   if (tab === "reports") renderList(decodeURIComponent(rest.join("/")));
   if (tab === "suggestions") showSuggestions(decodeURIComponent(rest.join("/")));
+  if ((tab || "myteam") === "myteam") showMyTeam();
 }
 
-const GROUPS = [["report", "Weekly reports"], ["suggestions", "Suggestions"], ["digest", "Digests"], ["raw", "Raw data"], ["other", "Other"]];
+const GROUPS = [["report", "Weekly reports"], ["suggestions", "Suggestions"], ["myteam", "My team"], ["digest", "Digests"], ["raw", "Raw data"], ["other", "Other"]];
 function renderList(selected) {
   const list = $("#out-list");
   if (!outputs.length) { list.innerHTML = `<p class="empty" style="padding:8px">Nothing yet. Run a task first.</p>`; return; }
@@ -422,6 +442,46 @@ function wireSort(root) {
     });
     rows.forEach((r) => tbody.appendChild(r));
   }));
+}
+
+/* ---------- my team ---------- */
+const pct = (v) => v === null || v === undefined ? "–" : v > 0 && v < 0.005 ? "<1%" : v >= 0.995 && v < 1 ? ">99%" : `${Math.round(v * 100)}%`;
+const playerLine = (p) => `<strong>${esc(p.name)}</strong> <span class="note">${esc(p.position)}${p.projected === null ? "" : ` · ${fmt(p.projected)} proj`}</span>${p.injury && p.injury !== "ACTIVE" ? `<span class="badge">${esc(p.injury)}</span>` : ""}`;
+
+async function showMyTeam() {
+  if (!outputs.length) outputs = await api("/api/outputs").catch(() => []);
+  const body = $("#mt-body");
+  const run = outputs.find((o) => o.kind === "myteam" && o.files.some((f) => f.name === "myteam.json"));
+  if (!run) {
+    $("#mt-updated").textContent = "";
+    body.innerHTML = `<div class="card"><h2>Your week at a glance</h2><p class="desc">Who to start, your matchup, your playoff path, pickups and trade ideas, for your team only. Enter your name above (or set <code>manager</code> in league.toml) and press <strong>Refresh my team</strong>.</p></div>`;
+    return;
+  }
+  $("#mt-updated").textContent = `Updated ${ago(run.modified)}`;
+  let d;
+  try { d = await (await fetch(fileUrl(run.name, "myteam.json") + "?t=" + Math.round(run.modified))).json(); }
+  catch { body.innerHTML = `<p class="error" role="alert">Couldn't read myteam.json.</p>`; return; }
+  const m = d.matchup, o = d.outlook;
+  const matchup = m ? `<div class="card">
+      <h2>Week ${d.week}: ${esc(d.team)} v ${esc(m.opponent)}</h2>
+      <div class="scoreline"><span><strong>${fmt(m.my_projection)}</strong><small>${esc(d.team)}</small></span><span class="vs">to</span><span><strong>${fmt(m.their_projection)}</strong><small>${esc(m.opponent)}</small></span></div>
+      <p class="big ${m.win_probability >= 0.5 ? "pos" : "neg"}">${pct(m.win_probability)} to win</p>
+      <p class="note">Projected with both teams' best lineups.</p>
+    </div>` : `<div class="card"><h2>Week ${d.week}</h2><p class="empty">No matchup this week.</p></div>`;
+  const changes = d.changes.length
+    ? `<p class="desc">${fmt(d.current_projection)} projected as set now; <strong>${fmt(d.projection)}</strong> with these changes:</p><ul class="players">${d.changes.map((c) => `<li>Start ${playerLine(c.start)} instead of ${playerLine(c.sit)} <span class="gain pos">+${fmt(c.gain)}</span></li>`).join("")}</ul>`
+    : `<p class="desc">Your lineup is already the best by projection (<strong>${fmt(d.projection)}</strong>).</p>`;
+  const warnings = d.warnings.length ? `<ul class="players warn">${d.warnings.map((w) => `<li>⚠ ${esc(w)}</li>`).join("")}</ul>` : "";
+  const lineup = `<div class="table-wrap"><table><caption class="visually-hidden">Best lineup by projection</caption><thead><tr><th scope="col">Slot</th><th scope="col">Player</th><th scope="col" class="num">Proj</th></tr></thead><tbody>${d.lineup.map((p) => `<tr><td>${esc(p.slot)}</td><td>${esc(p.name)} <span class="note">${esc(p.position)}</span>${p.injury && p.injury !== "ACTIVE" ? `<span class="badge">${esc(p.injury)}</span>` : ""}</td><td class="num">${fmt(p.projected)}</td></tr>`).join("")}</tbody></table></div>`;
+  const playoffs = o ? `<div class="card"><h2>Playoff path</h2>
+      <p class="big">${pct(o.playoff_odds)} <small>to make the playoffs</small></p>
+      <p class="desc">${esc(o.path)}</p>
+      <p class="note">First place ${pct(o.first_odds)} · projected ${fmt(o.projected_wins)} wins${o.if_win !== null ? ` · ${pct(o.if_win)} with a win, ${pct(o.if_lose)} with a loss` : ""}</p></div>` : "";
+  const pickups = `<div class="card"><h2>Pickups</h2>${d.pickups.length ? `<ul class="players">${d.pickups.map((s) => `<li>${playerLine(s.add)}${s.drop ? ` <span class="note">for ${esc(s.drop.name)}</span>` : ""} <span class="gain pos">+${fmt(s.gain)}/wk</span></li>`).join("")}</ul><p class="note">Points per week added over the rest of the season.</p>` : `<p class="empty">No free agent improves your lineup.</p>`}</div>`;
+  const trades = d.trades.length ? `<section class="trades"><h2 class="section">Trade ideas</h2><div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(540px, 100%), 1fr))">${d.trades.map((t) => `<div class="card trade-card"><div class="trade-title">${esc(t.sides[0].team)} <span class="swap" aria-label="trades with">⇄</span> ${esc(t.sides[1].team)}</div><div class="trade-sides">${tradeSide(t.sides[0])}${tradeSide(t.sides[1])}</div></div>`).join("")}</div></section>` : "";
+  body.innerHTML = `<div class="grid">${matchup}${playoffs}</div>
+    <div class="grid" style="margin-top:16px"><div class="card"><h2>Lineup</h2>${changes}${warnings}${lineup}</div>${pickups}</div>
+    <div style="margin-top:16px">${trades}</div>`;
 }
 
 /* ---------- suggestions ---------- */

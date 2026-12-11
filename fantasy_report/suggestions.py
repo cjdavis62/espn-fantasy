@@ -58,21 +58,21 @@ def blended_gain(week_gain: float, season_gain: float, periods_left: int) -> flo
     return (week_gain + season_gain * (periods_left - 1)) / periods_left
 
 
-def pick_lineup(players: list, slot_counts: dict[str, int], value: Callable[[Any], float],
-                prefer: Callable[[Any], bool] | None = None) -> tuple[float, set[int]]:
-    """The best lineup these players can field by `value`: its total and who's in it.
+def lineup_slots(players: list, slot_counts: dict[str, int], value: Callable[[Any], float],
+                 prefer: Callable[[Any], bool] | None = None) -> list[tuple[str, Any]]:
+    """The best lineup these players can field by `value`, as (slot, player) pairs in slot order.
 
     Works on anything with player_id, position and slot. IR players are left out.
     On equal value, players for whom `prefer` is true go first.
     """
     pool = sorted((p for p in players if p.slot != "IR"),
                   key=lambda p: (-value(p), not (prefer and prefer(p))))
+    lineup: list[tuple[str, Any]] = []
     used: set[int] = set()
-    total = 0.0
     for position in LINEUP_POSITIONS:
         for p in [p for p in pool if p.position == position][: slot_counts.get(position, 0)]:
             used.add(p.player_id)
-            total += value(p)
+            lineup.append((position, p))
     # flex slots, most restrictive first
     for slot in sorted((s for s in FLEX_SLOTS if slot_counts.get(s)), key=lambda s: len(FLEX_SLOTS[s])):
         for _ in range(slot_counts[slot]):
@@ -80,8 +80,15 @@ def pick_lineup(players: list, slot_counts: dict[str, int], value: Callable[[Any
             if p is None:
                 break
             used.add(p.player_id)
-            total += value(p)
-    return total, used
+            lineup.append((slot, p))
+    return lineup
+
+
+def pick_lineup(players: list, slot_counts: dict[str, int], value: Callable[[Any], float],
+                prefer: Callable[[Any], bool] | None = None) -> tuple[float, set[int]]:
+    """The best lineup these players can field by `value`: its total and who's in it."""
+    lineup = lineup_slots(players, slot_counts, value, prefer)
+    return sum(value(p) for _, p in lineup), {p.player_id for _, p in lineup}
 
 
 def best_lineup(players: list[Player], slot_counts: dict[str, int], basis: str) -> tuple[float, set[int]]:
