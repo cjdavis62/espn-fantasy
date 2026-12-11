@@ -72,8 +72,9 @@ Options: `--port 8800` to use another port, `--no-browser` to not open a tab.
   league's tiebreaker).
 - **Playoff outlook and path to the playoffs**: plays out the rest of the
   regular season 10,000 times on the league's real remaining schedule. Each
-  team's weekly score is drawn around its average so far, pulled 30% toward the
-  league average (hot and cold starts partly fade), with the league's typical
+  team's weekly score is drawn around its average so far, pulled 85% toward the
+  league average (season-to-date scoring predicts later weeks only weakly; see
+  `backtest` below), with the league's typical
   week-to-week spread. For each team: playoff odds, odds of finishing first,
   projected wins, and its odds **if it wins or loses** its next game. For teams
   still in the race, a **rooting guide** lists the other games next week that
@@ -199,6 +200,7 @@ python -m fantasy_report --simulations 50000  # more random schedules (0 skips t
 python -m fantasy_report --refresh           # re-read finished weeks from ESPN (after stat corrections)
 python -m fantasy_report suggestions          # three trade ideas and waiver pickups for every team
 python -m fantasy_report myteam               # your week: start/sit, matchup, playoff path, pickups, trades
+python -m fantasy_report backtest             # how well the win probabilities predicted this season
 python -m fantasy_report app                  # the control page
 ```
 

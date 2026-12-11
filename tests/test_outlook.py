@@ -103,12 +103,13 @@ if __name__ == "__main__":
 
 
 class RootingTest(unittest.TestCase):
-    """Six teams, one week left, top three make it. Two teams fight for the last spot."""
+    """Six teams, one week left, top three make it. Team 1 is in; five teams chase two spots, so
+    other games matter: a rival's loss helps."""
 
     GAMES = season(
         (1, 1, 150, 2, 60), (1, 3, 140, 4, 70), (1, 5, 101, 6, 99),
-        (2, 1, 150, 3, 60), (2, 2, 140, 5, 70), (2, 4, 101, 6, 99),
-        (3, 1, None, 6, None), (3, 2, None, 4, None), (3, 3, None, 5, None),
+        (2, 1, 150, 3, 60), (2, 4, 140, 5, 70), (2, 2, 101, 6, 99),
+        (3, 1, None, 4, None), (3, 2, None, 5, None), (3, 3, None, 6, None),
     )
 
     def test_rooting_guide_names_the_games_that_matter(self):

@@ -23,7 +23,7 @@ from matplotlib.ticker import PercentFormatter
 from matplotlib.transforms import offset_copy
 
 from .lineups import InjuryCost, LineupCalls, StarterInjury, describe
-from .outlook import Outlook
+from .outlook import SHRINK, Outlook
 from .schedules import ExampleSeason, ScheduleOdds, StandingsFit
 from .stats import Consistency, PositionTable, Record, ScheduleStrength, TeamSummary
 from .storylines import Storylines
@@ -582,7 +582,7 @@ def outlook_chart(path: Path, league_name: str, last_week: int, outlook: Outlook
                  Line2D([], [], marker="o", linestyle="", markerfacecolor=SURFACE, markeredgecolor=INK_2,
                         markersize=7, label="If they lose next")])
     return _save(fig, path, league_name, last_week, height,
-                 "Scores are drawn around each team's average so far, pulled 30% toward the league average. "
+                 f"Scores are drawn around each team's average so far, pulled {SHRINK:.0%} toward the league average. "
                  "Standings: wins, then points scored. Teams in current standings order.")
 
 

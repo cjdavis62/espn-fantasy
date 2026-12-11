@@ -35,6 +35,7 @@ if not __package__:
     sys.path.insert(0, str(PROJECT_DIR))
 
 from fantasy_report import __version__, output
+from fantasy_report.backtest import backtest
 from fantasy_report.config import (
     COOKIE_NAMES,
     DEFAULT_CONFIG,
@@ -54,7 +55,7 @@ from fantasy_report.suggestions import waiver_suggestions
 from fantasy_report.text import announce
 from fantasy_report.trades import suggest_trades
 
-TASKS = ("report", "suggestions", "myteam", "app", "cookies")
+TASKS = ("report", "suggestions", "myteam", "app", "cookies", "backtest")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -62,7 +63,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                                      description="Weekly luck and scoring report for an ESPN league.")
     parser.add_argument("task", nargs="?", default="report", choices=TASKS,
                         help="report (default), suggestions, myteam (your week), app (the control page), "
-                             "or cookies (save your ESPN login in the system's password store)")
+                             "cookies (save your ESPN login in the system's password store), "
+                             "or backtest (how well the win probabilities predicted this season)")
     parser.add_argument("--delete-cookie-file", action="store_true",
                         help="cookies: delete the cookie file once its cookies are safely in the password store")
     parser.add_argument("--manager", help="myteam: your ESPN display name or first and last name "
@@ -187,6 +189,21 @@ def run_my_team(args: argparse.Namespace) -> Path:
     return out
 
 
+def run_backtest(args: argparse.Namespace) -> None:
+    """Print how well the scoring model and ESPN's projections predicted this season's finished weeks."""
+    config = _config(args)
+    client = _client(config, args)
+    print("Reading the league from ESPN...", flush=True)
+    season = client.season()
+    weeks = season.completed_weeks()
+    lineups = None
+    if not args.skip_positions and weeks:
+        rosters = read_rosters(client, season, weeks, progress=lambda message: print(message, flush=True))
+        lineups = {w: {t: periods[0] for t, periods in teams.items() if periods} for w, teams in rosters.items()}
+    result = backtest(season.games, weeks, season.lineup_slots, lineups)
+    print("\nNot enough finished weeks to test yet." if result is None else f"\n{output.backtest_text(result)}")
+
+
 def run_cookies(args: argparse.Namespace) -> None:
     """Move the ESPN cookies into the system's password store (from the cookie file, or typed in)."""
     config = _config(args)
@@ -222,6 +239,8 @@ def main(argv: list[str] | None = None) -> None:
             run_my_team(args)
         elif args.task == "cookies":
             run_cookies(args)
+        elif args.task == "backtest":
+            run_backtest(args)
         else:
             run_report(args)
     except (ConfigError, EspnError) as err:

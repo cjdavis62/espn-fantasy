@@ -22,7 +22,10 @@ from statistics import mean, pstdev
 
 from .espn import Game
 
-SHRINK = 0.3        # share of the way a team's average is pulled toward the league average
+# Share of the way a team's average is pulled toward the league average. Season-to-date scoring
+# predicts later weeks only weakly (see `python -m fantasy_report backtest`), so the pull is strong:
+# at 30% the odds were overconfident and did worse than calling every game 50/50.
+SHRINK = 0.85
 MIN_SPREAD = 10.0   # floor for the weekly spread, in points, for leagues with few games played
 MIN_SWING = 0.02    # a game counts for a team's rooting guide if it moves its odds this much
 MAX_ROOTING = 4     # games listed per team
@@ -68,14 +71,14 @@ class Outlook:
         return next(t for t in self.teams if t.team_id == team_id)
 
 
-def score_model(scores: dict[int, list[float]]) -> tuple[dict[int, float], float]:
-    """Each team's expected weekly score (its average pulled SHRINK of the way to the league's)
+def score_model(scores: dict[int, list[float]], shrink: float = SHRINK) -> tuple[dict[int, float], float]:
+    """Each team's expected weekly score (its average pulled `shrink` of the way to the league's)
     and the league's typical week-to-week spread (at least MIN_SPREAD)."""
     all_scores = [s for team in scores.values() for s in team]
     league_avg = mean(all_scores) if all_scores else 100.0
     spreads = [pstdev(team) for team in scores.values() if len(team) > 1]
     spread = max(mean(spreads) if spreads else 0.0, MIN_SPREAD)
-    expected = {t: (1 - SHRINK) * (mean(s) if s else league_avg) + SHRINK * league_avg for t, s in scores.items()}
+    expected = {t: (1 - shrink) * (mean(s) if s else league_avg) + shrink * league_avg for t, s in scores.items()}
     return expected, spread
 
 

@@ -6,10 +6,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .backtest import Backtest
 from .espn import Player, Team
 from .lineups import InjuryCost, LineupCalls, StarterInjury, describe
 from .myteam import MyTeam
-from .outlook import Outlook, TeamOutlook
+from .outlook import SHRINK, Outlook, TeamOutlook
 from .schedules import ExampleSeason, ScheduleOdds, StandingsFit
 from .stats import Consistency, PositionTable, Record, ScheduleStrength, TeamSummary
 from .storylines import CLOSE_MARGIN, GameNote, Storylines
@@ -450,7 +451,7 @@ def outlook_text(outlook: Outlook, labels: dict[int, str]) -> str:
                      f"{percent(t.first_odds):>7}   {_label(labels, t.next_opponent):<{width}}"
                      f"{percent(t.if_win):>7}{percent(t.if_lose):>9}   {outlook_status(t)}")
     lines += ["", "Each simulation plays the real remaining schedule. Scores are drawn around each team's average "
-                  "so far, pulled 30% toward the league average. Standings: wins, then points scored.",
+                  f"so far, pulled {SHRINK:.0%} toward the league average. Standings: wins, then points scored.",
               "If win / If lose: playoff odds in the simulations where the team wins (or loses) its next game."]
     lines += paths_text(outlook, labels)
     return "\n".join(lines)
@@ -597,4 +598,21 @@ def storylines_text(story: Storylines, labels: dict[int, str]) -> str:
             lines += ["", f"{heading} (points per week, last 3 weeks vs. before):"]
             lines += [f"  {p.name} ({p.position}, {labels[p.team_id]}): {p.points:.1f}, was {p.before:.1f}"
                       for p in notes]
+    return "\n".join(lines)
+
+
+# -- backtest ------------------------------------------------------------------------------
+
+
+def backtest_text(bt: Backtest) -> str:
+    weeks = f"week {bt.weeks[0]}" if len(bt.weeks) == 1 else f"weeks {bt.weeks[0]}-{bt.weeks[-1]}"
+    lines = [f"How well the win probabilities predicted {weeks}, each week from only the weeks before it",
+             "(Brier score: lower is better; calling every game 50/50 scores 0.250)", ""]
+    width = max(len(s.name) for s in bt.scored) + 2
+    lines.append(f"{'Predictor':<{width}}{'Brier':>7}{'Favourite won':>15}{'Games':>7}")
+    lines += [f"{s.name:<{width}}{s.brier:>7.3f}{s.favourite_won:>15.0%}{s.games:>7}" for s in bt.scored]
+    lines += ["", "Calibration of the outlook's scoring model (when the favourite was given ..., it won ...):"]
+    lines += [f"  {c.low:.0%}-{c.low + 0.1:.0%}: given {c.predicted:.0%}, won {c.won:.0%}  ({c.games} games)"
+              for c in bt.calibration]
+    lines += ["", "One season is a small sample: a few games either way move these numbers."]
     return "\n".join(lines)
