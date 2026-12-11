@@ -22,6 +22,7 @@ Suggestions (waiver pickups and three trade ideas) go to <output_dir>/suggestion
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import sys
 from pathlib import Path
@@ -34,7 +35,16 @@ if not __package__:
     sys.path.insert(0, str(PROJECT_DIR))
 
 from fantasy_report import output
-from fantasy_report.config import DEFAULT_CONFIG, Config, ConfigError, load_config
+from fantasy_report.config import (
+    COOKIE_NAMES,
+    DEFAULT_CONFIG,
+    KEYRING_SERVICE,
+    Config,
+    ConfigError,
+    load_config,
+    read_cookie_file,
+    save_keyring_cookies,
+)
 from fantasy_report.espn import EspnClient, EspnError, Season
 from fantasy_report.myteam import build_my_team, find_team
 from fantasy_report.outlook import playoff_outlook, score_model
@@ -44,14 +54,17 @@ from fantasy_report.suggestions import waiver_suggestions
 from fantasy_report.text import announce
 from fantasy_report.trades import suggest_trades
 
-TASKS = ("report", "suggestions", "myteam", "app")
+TASKS = ("report", "suggestions", "myteam", "app", "cookies")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m fantasy_report",
                                      description="Weekly luck and scoring report for an ESPN league.")
     parser.add_argument("task", nargs="?", default="report", choices=TASKS,
-                        help="report (default), suggestions, myteam (your week), or app (the control page)")
+                        help="report (default), suggestions, myteam (your week), app (the control page), "
+                             "or cookies (save your ESPN login in the system's password store)")
+    parser.add_argument("--delete-cookie-file", action="store_true",
+                        help="cookies: delete the cookie file once its cookies are safely in the password store")
     parser.add_argument("--manager", help="myteam: your ESPN display name or first and last name "
                                           "(default: manager in the config)")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG,
@@ -173,6 +186,29 @@ def run_my_team(args: argparse.Namespace) -> Path:
     return out
 
 
+def run_cookies(args: argparse.Namespace) -> None:
+    """Move the ESPN cookies into the system's password store (from the cookie file, or typed in)."""
+    config = _config(args)
+    path = config.cookie_file
+    if path.exists():
+        cookies, source = read_cookie_file(path), str(path)
+    else:
+        print("Paste each cookie from espn.com (Application/Storage > Cookies in your browser's developer tools).")
+        cookies = {name: getpass.getpass(f"{name} (hidden): ").strip().strip('"') for name in COOKIE_NAMES}
+        source = "what you typed"
+        if not all(cookies.values()):
+            raise ConfigError("Both cookies are needed; nothing was saved.")
+    save_keyring_cookies(cookies)
+    print(f"Saved espn_s2 and SWID from {source} in the system's password store (entry \"{KEYRING_SERVICE}\").")
+    if path.exists():
+        if args.delete_cookie_file:
+            path.unlink()
+            print(f"Deleted {path}: reports now read the cookies from the password store.")
+        else:
+            print(f"Reports now read them from the password store. You can delete {path}, "
+                  "or run this again with --delete-cookie-file.")
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     try:
@@ -183,6 +219,8 @@ def main(argv: list[str] | None = None) -> None:
             run_suggestions(args)
         elif args.task == "myteam":
             run_my_team(args)
+        elif args.task == "cookies":
+            run_cookies(args)
         else:
             run_report(args)
     except (ConfigError, EspnError) as err:

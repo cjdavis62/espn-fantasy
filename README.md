@@ -173,6 +173,20 @@ SWID:"{ABCD-1234-...}"
 Or set the `ESPN_S2` and `ESPN_SWID` environment variables. These cookies are
 your ESPN login: don't share them. `ids.txt` is listed in `.gitignore`.
 
+**Safer: keep the cookies in your system's password store** (Windows Credential
+Manager, macOS Keychain, or the Linux Secret Service) instead of a text file:
+
+```
+pip install -e ".[keyring]"                          # or: pip install keyring
+python -m fantasy_report cookies                     # copies ids.txt into the password store
+python -m fantasy_report cookies --delete-cookie-file   # ...and deletes ids.txt afterwards
+```
+
+With no `ids.txt`, the command asks for both cookies without showing what you
+type. Cookies are looked for in this order: the environment variables, the
+password store, then `ids.txt`. When ESPN's cookies expire, run the command
+again with the new ones.
+
 ## Command line
 
 Everything the page does, you can also type. Run these from this folder.
