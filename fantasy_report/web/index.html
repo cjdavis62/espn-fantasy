@@ -208,6 +208,7 @@ const store = {
 };
 let outputs = [];
 let pollTimer = null;
+let shownJob = null, shownLines = 0;  // the job and log lines already on screen
 
 async function api(path, body) {
   const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
@@ -292,7 +293,11 @@ function renderJob(job) {
   $("#job-time").textContent = `${secs}s`;
   const log = $("#job-log");
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
-  log.textContent = job.log || "Starting…";
+  if (job.log_from === 0) log.textContent = "";  // a new job, or the whole log
+  log.textContent += job.log;
+  shownJob = job.id;
+  shownLines = job.log_lines;
+  if (!log.textContent) log.textContent = "Starting…";  // replaced when the first line arrives (log_from 0)
   if (atBottom) log.scrollTop = log.scrollHeight;
   $("#job-stop").hidden = job.status !== "running";
   const open = $("#job-open");
@@ -304,7 +309,7 @@ function renderJob(job) {
 async function poll() {
   clearTimeout(pollTimer);
   try {
-    const job = await api("/api/job");
+    const job = await api(`/api/job?job=${shownJob ?? ""}&since=${shownLines}`);
     renderJob(job);
     if (job && job.status === "running") { pollTimer = setTimeout(poll, 700); return; }
     if (job) await refreshOutputs();

@@ -1,12 +1,27 @@
 import unittest
 
 from fantasy_report.espn import Game, Player, RosterSpot, Starter, Team, WeekScore, parse_season, parse_top_scorers
-from fantasy_report.lineups import (StarterInjury, best_unrostered, injury_points, lineup_calls, period_call,
-                                    replacement_needs, starter_injuries)
+from fantasy_report.lineups import (
+    StarterInjury,
+    best_unrostered,
+    injury_points,
+    lineup_calls,
+    period_call,
+    replacement_needs,
+    starter_injuries,
+)
 from fantasy_report.nfl import InGameInjury, matches, parse_game
 from fantasy_report.schedules import randomize, simulate
-from fantasy_report.stats import (Record, assign_positions, consistency, position_table, schedule_strength,
-                                  schedule_swap, summarize, weekly_scores)
+from fantasy_report.stats import (
+    Record,
+    assign_positions,
+    consistency,
+    position_table,
+    schedule_strength,
+    schedule_swap,
+    summarize,
+    weekly_scores,
+)
 from fantasy_report.suggestions import best_lineup, waiver_suggestions
 from fantasy_report.trades import suggest_trades
 
@@ -369,7 +384,7 @@ class InjuryBandTest(unittest.TestCase):
         hurt = starter_injuries({1: {7: [spots]}}, {1: [1]}, injuries, slots)
         cost = injury_points(calls, hurt, slots)[7]
         self.assertEqual((cost.lost, cost.from_bench), (18, 18))
-        self.assertEqual([l.replacement for l in cost.losses], ["Bench Low (bench)", "Bench Flex (bench)"])
+        self.assertEqual([loss.replacement for loss in cost.losses], ["Bench Low (bench)", "Bench Flex (bench)"])
 
     def test_bye_week_backup_does_not_count(self):
         # The only bench QB was on a bye (no projection, no points), so the free agent is used.
@@ -384,9 +399,11 @@ class InjuryBandTest(unittest.TestCase):
     def test_parse_top_scorers(self):
         data = {"players": [
             {"player": {"id": 1, "fullName": "A", "defaultPositionId": 1,
-                        "stats": [{"statSourceId": 0, "statSplitTypeId": 1, "scoringPeriodId": 8, "appliedTotal": 12.0}]}},
+                        "stats": [{"statSourceId": 0, "statSplitTypeId": 1, "scoringPeriodId": 8,
+                                   "appliedTotal": 12.0}]}},
             {"player": {"id": 2, "fullName": "B", "defaultPositionId": 1,
-                        "stats": [{"statSourceId": 0, "statSplitTypeId": 1, "scoringPeriodId": 8, "appliedTotal": 19.5}]}},
+                        "stats": [{"statSourceId": 0, "statSplitTypeId": 1, "scoringPeriodId": 8,
+                                   "appliedTotal": 19.5}]}},
             {"player": {"id": 3, "fullName": "No game", "defaultPositionId": 1, "stats": []}}]}
         self.assertEqual([(s.name, s.points) for s in parse_top_scorers(data, 8)], [("B", 19.5), ("A", 12.0)])
 

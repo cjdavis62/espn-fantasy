@@ -22,13 +22,14 @@ from dataclasses import dataclass, field
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fantasy_report.config import Config, ConfigError
 from fantasy_report.espn import EspnClient, EspnError
+from fantasy_report.text import RESULT_MARKER
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 PAGE = Path(__file__).resolve().parent / "web" / "index.html"
@@ -47,8 +48,11 @@ class Job:
     output: str | None = None  # output folder or file name, when the task reports one
     process: subprocess.Popen | None = None
 
-    def as_json(self) -> dict:
-        return {"id": self.id, "task": self.task, "status": self.status, "log": "".join(self.log),
+    def as_json(self, since: int = 0) -> dict:
+        """The job's state, with log lines from line `since` on (the page asks only for new ones)."""
+        lines = list(self.log)  # a snapshot: the reader thread may be appending
+        return {"id": self.id, "task": self.task, "status": self.status, "log": "".join(lines[since:]),
+                "log_from": min(since, len(lines)), "log_lines": len(lines),
                 "started": self.started, "finished": self.finished, "output": self.output}
 
 
@@ -108,10 +112,8 @@ class App:
         assert job.process and job.process.stdout
         for line in job.process.stdout:
             job.log.append(line)
-            for marker in ("Saved to ", "Saved raw data to ", "Saved league overview to ",
-                           "Saved weekly summary to ", "Saved digest to "):
-                if line.startswith(marker):
-                    job.output = Path(line[len(marker):].strip()).name
+            if line.startswith(RESULT_MARKER):
+                job.output = Path(line[len(RESULT_MARKER):].strip()).name
         code = job.process.wait()
         job.process.stdout.close()
         job.finished = time.time()
@@ -231,7 +233,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(self.app.outputs())
         if path == "/api/job":
             job = self.app.job
-            return self._json(job.as_json() if job else None)
+            if not job:
+                return self._json(None)
+            query = parse_qs(url.query)
+            since = query.get("since", ["0"])[0]
+            same_job = query.get("job", [""])[0] == str(job.id)  # lines already shown belong to this job
+            return self._json(job.as_json(int(since) if same_job and since.isdigit() else 0))
         if path.startswith("/files/"):
             file = self.app.output_file(unquote(path[len("/files/"):]))
             if not file:

@@ -21,9 +21,9 @@ from matplotlib.ticker import PercentFormatter
 from matplotlib.transforms import offset_copy
 
 from .lineups import InjuryCost, LineupCalls, StarterInjury, describe
-from .output import example_games, example_headline, example_runner_up
 from .schedules import ExampleSeason, ScheduleOdds, StandingsFit
 from .stats import Consistency, PositionTable, Record, ScheduleStrength, TeamSummary
+from .text import example_games, example_headline, example_runner_up, ordinal
 
 # Palette (light surface)
 SURFACE = "#fcfcfb"
@@ -84,7 +84,7 @@ def luck_chart(ax: Axes, rows: list[TeamSummary]) -> None:
     # reversed because matplotlib draws rows bottom-up.
     rows = sorted(rows, key=lambda r: (-r.luck_wins, r.team.label))[::-1]
     y = range(len(rows))
-    for i, r in zip(y, rows):
+    for i, r in zip(y, rows, strict=True):
         color = _color(r.luck_wins)
         ax.plot([r.all_play.pct, r.actual.pct], [i, i], color=color, linewidth=2.5,
                 solid_capstyle="round", zorder=2)
@@ -244,10 +244,10 @@ def schedule_chart(path: Path, league_name: str, last_week: int, odds: list[Sche
     ax.set_yticks([y - 0.5 for y in range(1, n)], minor=True)
     ax.grid(which="minor", color=SURFACE, linewidth=2.5)
     ax.tick_params(which="both", length=0)
-    ax.set_xticks(range(n), [_ordinal(k + 1) for k in range(n)])
+    ax.set_xticks(range(n), [ordinal(k + 1) for k in range(n)])
     ax.xaxis.tick_top()
     ax.tick_params(axis="x", colors=INK_2, labelsize=9.5)
-    ax.set_yticks(range(n), [f"{labels[o.team_id]}  ({_ordinal(o.actual_rank)})" for o in odds])
+    ax.set_yticks(range(n), [f"{labels[o.team_id]}  ({ordinal(o.actual_rank)})" for o in odds])
     ax.tick_params(axis="y", labelsize=10.5)
     for spine in ax.spines.values():
         spine.set_visible(False)
@@ -262,10 +262,11 @@ def schedule_chart(path: Path, league_name: str, last_week: int, odds: list[Sche
         ax.text(x, -0.75, label, ha="right", va="bottom", fontsize=8.5, color=MUTED,
                 transform=ax.get_yaxis_transform())
     for i, o in enumerate(odds):
-        values = [_ordinal(o.best_rank) + ("" if o.best_proven else "?"),
-                  _ordinal(o.worst_rank) + ("" if o.worst_proven else "?"),
+        values = [ordinal(o.best_rank) + ("" if o.best_proven else "?"),
+                  ordinal(o.worst_rank) + ("" if o.worst_proven else "?"),
                   f"{o.at_or_better:.0%}", f"{o.playoff_odds:.0%}"]
-        for (x, _), value, weight in zip(columns, values, ("normal", "normal", "semibold", "normal")):
+        # Without playoffs there are three columns: the playoff value is left out.
+        for (x, _), value, weight in zip(columns, values, ("normal", "normal", "semibold", "normal"), strict=False):
             ax.text(x, i, value, ha="right", va="center", fontsize=10, fontweight=weight,
                     color=INK, transform=ax.get_yaxis_transform())
 
@@ -291,11 +292,6 @@ def schedule_chart(path: Path, league_name: str, last_week: int, odds: list[Sche
     fig.savefig(path, facecolor=SURFACE)
     plt.close(fig)
     return path
-
-
-def _ordinal(n: int) -> str:
-    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-    return f"{n}{suffix}"
 
 
 def weekly_report(path: Path, league_name: str, last_week: int,
@@ -355,7 +351,7 @@ def _columns(ax: Axes, n: int, columns: list[tuple[float, str]], rows: list[list
                 transform=ax.get_yaxis_transform())
     for i, values in enumerate(rows):
         y = n - 1 - i
-        for j, ((x, _), value) in enumerate(zip(columns, values)):
+        for j, ((x, _), value) in enumerate(zip(columns, values, strict=True)):
             ax.text(x, y, value, ha="right", va="center", fontsize=10,
                     fontweight="semibold" if j == bold else "normal",
                     color=INK if j == bold else INK_2, transform=ax.get_yaxis_transform())
@@ -380,7 +376,9 @@ def lineup_calls_chart(path: Path, league_name: str, last_week: int, calls: list
     cost = {c.team_id: (injuries or {}).get(c.team_id) if split else None for c in calls}
     calls_left = {t: c.left - (cost[t].from_bench if cost[t] else 0.0) for t, c in ((c.team_id, c) for c in calls)}
     lost = {t: cost[t].lost if cost[t] else 0.0 for t in cost}
-    total = lambda c: calls_left[c.team_id] + lost[c.team_id]
+    def total(c: LineupCalls) -> float:
+        return calls_left[c.team_id] + lost[c.team_id]
+
     order = sorted(calls, key=lambda c: (total(c), labels[c.team_id]))  # fewest at the top
     left = [total(c) for c in order]
     y = [n - 1 - i for i in range(n)]
@@ -405,7 +403,7 @@ def lineup_calls_chart(path: Path, league_name: str, last_week: int, calls: list
             for c in order]
     if hurt is not None:
         columns.append((1.72, "Starters hurt\nin game (out)"))
-        for row, c in zip(rows, order):
+        for row, c in zip(rows, order, strict=True):
             team = hurt.get(c.team_id, [])
             row.append(f"{len(team)} ({sum(not h.returned for h in team)})")
     else:
@@ -425,7 +423,8 @@ def lineup_calls_chart(path: Path, league_name: str, last_week: int, calls: list
         if split:
             note += ("\nStarters hurt mid-game (light band): the injured starter's points vs. a bench player who "
                      "could fill the spot (average if several) or, only if the bench had none, the top scorer at the "
-                     "position on no roster that week. QB hurt with 2, no bench QB, best free-agent QB scores 20: 18 points. "
+                     "position on no roster that week. QB hurt with 2, no bench QB, best free-agent QB scores 20: "
+                     "18 points. "
                      "Start/sit choices: points left on the bench, less the injured part.")
     if worst:
         note = f"Costliest call: {labels[worst[0].team_id]}, {describe(worst[1])}.\n" + note
@@ -439,7 +438,9 @@ def swap_chart(path: Path, league_name: str, last_week: int, grid: dict[int, dic
     height = 2.5 + 0.75 + 0.5 * n
     fig = plt.figure(figsize=(max(12, 1.0 * n + 3), height), dpi=160)
     ax = fig.add_axes([0.13, 0.75 / height, 0.84, 1 - 3.25 / height])
-    wins = lambda r: r.wins + 0.5 * r.ties
+    def wins(r: Record) -> float:
+        return r.wins + 0.5 * r.ties
+
     diff = [[wins(grid[a][b]) - wins(grid[a][a]) for b in order] for a in order]
     limit = max([abs(v) for row in diff for v in row] + [1])
     ax.imshow(diff, cmap=DIVERGING, norm=TwoSlopeNorm(0, -limit, limit), aspect="auto")

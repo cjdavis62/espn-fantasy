@@ -35,13 +35,21 @@ if not __package__:
 from fantasy_report import charts, nfl, output
 from fantasy_report.config import DEFAULT_CONFIG, Config, ConfigError, load_config
 from fantasy_report.espn import EspnClient, EspnError, RosterSpot, Season, to_starters
-from fantasy_report.lineups import (best_unrostered, injury_points, lineup_calls, replacement_needs,
-                                    starter_injuries)
+from fantasy_report.lineups import best_unrostered, injury_points, lineup_calls, replacement_needs, starter_injuries
 from fantasy_report.schedules import randomize
-from fantasy_report.stats import (PositionTable, add_lineups, assign_positions, consistency,
-                                  position_table, schedule_strength, schedule_swap, summarize,
-                                  weekly_scores)
+from fantasy_report.stats import (
+    PositionTable,
+    add_lineups,
+    assign_positions,
+    consistency,
+    position_table,
+    schedule_strength,
+    schedule_swap,
+    summarize,
+    weekly_scores,
+)
 from fantasy_report.suggestions import waiver_suggestions
+from fantasy_report.text import announce
 from fantasy_report.trades import suggest_trades
 
 TASKS = ("report", "suggestions", "app")
@@ -57,6 +65,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--league-id", type=int, help="overrides league_id in the config")
     parser.add_argument("--season", type=int, help="overrides season in the config")
     parser.add_argument("--week", type=int, help="last week to include (default: last completed week)")
+    parser.add_argument("--refresh", action="store_true",
+                        help="read every week from ESPN again instead of the saved copies "
+                             "(e.g. after stat corrections)")
     parser.add_argument("--skip-positions", action="store_true",
                         help="leave out strength by position and lineup calls (one request instead of one per week)")
     parser.add_argument("--simulations", type=int, default=10000,
@@ -94,7 +105,8 @@ def _rosters(client: EspnClient, season: Season, weeks: list[int]) -> Rosters:
         print(f"Reading lineups for week {week}...", flush=True)
         weekly[week] = {}
         for period in season.scoring_periods.get(week, [week]):
-            for team_id, spots in client.lineups(week, period).items():
+            final = period < season.current_period  # finished and not the current period: safe to cache
+            for team_id, spots in client.lineups(week, period, final=final).items():
                 weekly[week].setdefault(team_id, []).append(spots)
     return weekly
 
@@ -111,9 +123,14 @@ def _positions(season: Season, weekly: Rosters) -> PositionTable:
     return position_table(totals)
 
 
+def _client(config: Config, args: argparse.Namespace) -> EspnClient:
+    """An ESPN client that keeps finished weeks in out/.cache/espn, unless --refresh."""
+    return EspnClient(config, cache=None if args.refresh else config.output_dir / ".cache" / "espn")
+
+
 def run_report(args: argparse.Namespace) -> Path:
     config = _config(args)
-    client = EspnClient(config)
+    client = _client(config, args)
     print("Reading the league from ESPN...", flush=True)
     season = client.season()
     weeks = _weeks(season, args.week)
@@ -187,13 +204,14 @@ def run_report(args: argparse.Namespace) -> Path:
     text = "\n\n".join(sections)
     (out / "summary.txt").write_text(text, encoding="utf-8")
     charts.weekly_report(out / "report.png", season.league_name, last, rows, table)
-    print(f"\n{text}\n\nSaved to {out}")
+    print(f"\n{text}\n")
+    announce(out)
     return out
 
 
 def run_suggestions(args: argparse.Namespace) -> Path:
     config = _config(args)
-    client = EspnClient(config)
+    client = _client(config, args)
     print("Reading the league from ESPN...", flush=True)
     season = client.season()
     period = season.current_period
@@ -212,7 +230,8 @@ def run_suggestions(args: argparse.Namespace) -> Path:
     out = config.output_dir / f"suggestions-week{period}"
     out.mkdir(parents=True, exist_ok=True)
     text = output.write_suggestions(out, season.league_name, period, suggestions, season.teams, trades)
-    print(f"\n{text}\nSaved to {out}")
+    print(f"\n{text}")
+    announce(out)
     return out
 
 

@@ -152,7 +152,7 @@ def starter_injuries(weekly: dict[int, dict[int, list[list[RosterSpot]]]],
         periods = scoring_periods.get(week, [week])
         for team_id, rosters in teams.items():
             hurt = out.setdefault(team_id, [])
-            for period, spots in zip(periods, rosters):
+            for period, spots in zip(periods, rosters, strict=False):  # periods not read yet are skipped
                 for s in spots:
                     if not s.started or s.position == "D/ST":
                         continue
@@ -190,7 +190,7 @@ def best_unrostered(weekly: dict[int, dict[int, list[list[RosterSpot]]]],
     for week, teams in weekly.items():
         periods = scoring_periods.get(week, [week])
         for rosters in teams.values():
-            for period, spots in zip(periods, rosters):
+            for period, spots in zip(periods, rosters, strict=False):  # periods not read yet are skipped
                 rostered.setdefault(period, set()).update(s.player_id for s in spots)
     out = {}
     for (period, position), scores in top.items():

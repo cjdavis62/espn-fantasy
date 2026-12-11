@@ -68,6 +68,10 @@ class JobTest(unittest.TestCase):
         self.assertIn("working", "".join(job.log))
         self.assertEqual(job.output, "report-week3")
         self.assertEqual(job.as_json()["status"], "done")
+        newer = job.as_json(since=1)  # only the lines the page hasn't shown yet
+        self.assertEqual((newer["log"], newer["log_from"], newer["log_lines"]),
+                         ("Saved to /some/where/report-week3\n", 1, 2))
+        self.assertEqual(job.as_json(since=99)["log_from"], 2)
 
     def test_failed_job(self):
         self.assertEqual(wait_for(self.run_script("raise SystemExit(3)")).status, "failed")
@@ -199,6 +203,11 @@ class HttpTest(unittest.TestCase):
         self.assertEqual((status, job["status"]), (200, "running"))
         wait_for(self.app.job)
         self.assertEqual(self.get_json("/api/job")[1]["status"], "done")
+        same = self.get_json(f"/api/job?job={job['id']}&since=1")[1]
+        self.assertEqual((same["log_from"], same["log"]), (1, ""))
+        other = self.get_json("/api/job?job=999&since=1")[1]  # lines shown were another job's
+        self.assertEqual((other["log_from"], other["log"]), (0, "hi\n"))
+        self.assertEqual(self.get_json(f"/api/job?job={job['id']}&since=x")[1]["log_from"], 0)
         self.assertEqual(self.post("/api/stop", {}), (200, {"ok": True}))
 
     def test_run_errors(self):
@@ -229,7 +238,9 @@ class BrowserTest(unittest.TestCase):
             exe.parent.mkdir(parents=True)
             exe.write_text("")
         env = {"PROGRAMFILES": str(root), "PROGRAMFILES(X86)": "", "LOCALAPPDATA": ""}
-        with mock.patch.dict(os.environ, env), mock.patch("shutil.which", lambda name: str(chrome) if name == "chrome" else None):
+        def which(name):
+            return str(chrome) if name == "chrome" else None
+        with mock.patch.dict(os.environ, env), mock.patch("shutil.which", which):
             found = _browser_paths()
         self.assertEqual(found[0], firefox)
         self.assertIn(chrome, found)

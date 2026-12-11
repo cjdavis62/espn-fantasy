@@ -10,6 +10,7 @@ from .lineups import InjuryCost, LineupCalls, StarterInjury, describe
 from .schedules import ExampleSeason, ScheduleOdds, StandingsFit
 from .stats import Consistency, PositionTable, Record, ScheduleStrength, TeamSummary
 from .suggestions import Suggestion
+from .text import example_headline, example_runner_up
 from .trades import Side, Trade
 from .trades import reason as trade_reason
 from .trades import value as trade_value
@@ -110,39 +111,6 @@ def fit_lines(fit: StandingsFit, labels: dict[int, str]) -> list[str]:
         f"{fit.p_value:.1%} of random schedules give standings this unlikely or more. "
         f"Least likely finish: {labels[fit.most_surprising]} ({share_text} of schedules).",
     ]
-
-
-def _ordinal(n: int) -> str:
-    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-    return f"{n}{suffix}"
-
-
-def example_headline(example: ExampleSeason, labels: dict[int, str]) -> str:
-    """One sentence: who has the least likely path to first place, and how likely it is."""
-    share = example.share
-    odds = ("never came up in the random schedules; the search found it" if share == 0
-            else f"{share:.2%} of random schedules" if share < 0.0095
-            else f"{share:.0%} of random schedules")
-    return (f"Least likely first place: {labels[example.team_id]} "
-            f"({_ordinal(example.actual_rank)} for real, {example.actual_record}) "
-            f"goes {example.record} and finishes first ({odds}).")
-
-
-def example_games(example: ExampleSeason, labels: dict[int, str]) -> str:
-    """The example schedule as one line: week, result, score, opponent."""
-    parts = []
-    for w in example.weeks:
-        if w.opponent_id is None:
-            parts.append(f"Wk{w.week} bye")
-        else:
-            parts.append(f"Wk{w.week} {w.result} {w.points:.1f}-{w.opponent_points:.1f} "
-                         f"v {labels[w.opponent_id]}")
-    return ", ".join(parts)
-
-
-def example_runner_up(example: ExampleSeason, labels: dict[int, str]) -> str:
-    tie = " (same record; first place goes on total points)" if example.record == example.runner_up_record else ""
-    return f"Second in that schedule: {labels[example.runner_up_id]} at {example.runner_up_record}{tie}."
 
 
 def example_lines(example: ExampleSeason, labels: dict[int, str]) -> list[str]:
@@ -251,7 +219,7 @@ def write_suggestions(folder: Path, league_name: str, period: int,
 
 def _hurt_list(items: list[StarterInjury], cost: InjuryCost | None = None) -> str:
     """e.g. 'Wk 3: De'Von Achane RB (out, 4.2 pts; best replacement Cam Ward (free agent) 26.3, lost 22.1)'."""
-    losses = {(l.injury.week, l.injury.name): l for l in cost.losses} if cost else {}
+    losses = {(loss.injury.week, loss.injury.name): loss for loss in cost.losses} if cost else {}
     parts = []
     for h in items:
         text = f"Wk {h.week}: {h.name} {h.position} ({'returned' if h.returned else 'out'}, {h.points:.1f} pts"
@@ -339,7 +307,9 @@ def write_swap_csv(path: Path, grid: dict[int, dict[int, Record]], order: list[i
 def swap_text(grid: dict[int, dict[int, Record]], order: list[int], labels: dict[int, str]) -> str:
     """Each team's best and worst schedule to have had."""
     width = max(len(v) for v in labels.values()) + 2
-    wins = lambda r: r.wins + 0.5 * r.ties
+    def wins(r: Record) -> float:
+        return r.wins + 0.5 * r.ties
+
     lines = ["Schedule swap (each team's record with another team's schedule)", "",
              f"{'Team':<{width}}{'Actual':>8}   Best schedule        Worst schedule"]
     for a in order:

@@ -3,8 +3,15 @@ import random
 import unittest
 
 from fantasy_report.espn import Game, Player, RosterSpot, Starter, WeekScore, _season_average
-from fantasy_report.lineups import (InjuryCost, LineupCalls, StarterInjury, WeekCall, best_unrostered, describe,
-                                    injury_points)
+from fantasy_report.lineups import (
+    InjuryCost,
+    LineupCalls,
+    StarterInjury,
+    WeekCall,
+    best_unrostered,
+    describe,
+    injury_points,
+)
 from fantasy_report.schedules import _League, _search, _Shuffle, randomize, simulate
 from fantasy_report.stats import assign_positions, consistency, schedule_strength, schedule_swap, weekly_scores
 from fantasy_report.suggestions import best_lineup, waiver_suggestions

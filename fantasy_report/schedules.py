@@ -173,7 +173,7 @@ class _League:
 
     def wins_for(self, schedule: list[list[tuple[int, int]]]) -> list[float]:
         wins = [0.0] * self.n
-        for result, games in zip(self.result, schedule):
+        for result, games in zip(self.result, schedule, strict=True):
             for a, b in games:
                 if b < 0:
                     continue

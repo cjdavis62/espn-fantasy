@@ -82,7 +82,7 @@ def build_league(seed: int = 3) -> dict:
                             "playerPoolEntry": {"player": player(pid, "Ira Reserve", "WR", {1: 30.0},
                                                                  injury="INJURY_RESERVE")}})
         rosters[t] = entries
-        teams.append({"id": t, "location": f"Team", "nickname": FIRST[t - 1], "abbrev": f"T{t}",
+        teams.append({"id": t, "location": "Team", "nickname": FIRST[t - 1], "abbrev": f"T{t}",
                       "owners": [f"m{t}"], "playoffSeed": t,
                       "record": {"overall": {"wins": 3 - t % 3, "losses": t % 3, "ties": 0,
                                              "pointsFor": 300.0 + t, "pointsAgainst": 290.0}},
@@ -157,16 +157,17 @@ class FakeClient:
         self.nicknames = config.nicknames if config else {}
         self.calls: list[tuple] = []
 
-    def __call__(self, config: Config) -> "FakeClient":
+    def __call__(self, config: Config, **kwargs) -> FakeClient:
         """Patch EspnClient with this instance: 'constructing' it picks up the config's nicknames."""
         self.nicknames = config.nicknames
+        self.options = kwargs
         return self
 
     def season(self):
         return parse_season(self.league, self.nicknames)
 
-    def lineups(self, week: int, period: int):
-        self.calls.append(("lineups", week, period))
+    def lineups(self, week: int, period: int, final: bool = False):
+        self.calls.append(("lineups", week, period, final))
         return parse_lineups(self.league, week, period)
 
     def top_scorers(self, period: int, position: str):

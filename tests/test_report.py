@@ -23,7 +23,8 @@ def _starter(team_id: int, slot: str) -> dict:
     """A starting player's raw ESPN entry from the fake league."""
     from tests.fixtures import SLOT_IDS
     team = next(t for t in LEAGUE["teams"] if t["id"] == team_id)
-    return next(e["playerPoolEntry"]["player"] for e in team["roster"]["entries"] if e["lineupSlotId"] == SLOT_IDS[slot])
+    entries = team["roster"]["entries"]
+    return next(e["playerPoolEntry"]["player"] for e in entries if e["lineupSlotId"] == SLOT_IDS[slot])
 
 
 def _injury(week: int, team_id: int, slot: str, returned: bool = False) -> InGameInjury:
@@ -72,6 +73,9 @@ class ReportTest(unittest.TestCase):
             lineups = {r["team"]: r for r in csv.DictReader(f)}
         self.assertEqual(lineups["Drew"]["starters_hurt_in_game"], "1")
         self.assertIn("free agent", lineups["Drew"]["hurt_starters"])
+        # Finished weeks before the current period are cached, unless --refresh.
+        self.assertIn(("lineups", 1, 1, True), self.client.calls)
+        self.assertEqual(self.client.options["cache"], self.tmp.resolve() / "out" / ".cache" / "espn")
         # Only weeks with a hurt starter and no bench replacement ask ESPN for free agents.
         self.assertIn(("top_scorers", 1, "QB"), self.client.calls)
 
@@ -84,6 +88,10 @@ class ReportTest(unittest.TestCase):
         self.assertNotIn("positions.csv", names)
         self.assertNotIn("lineups.png", names)
         self.assertIn("report.png", names)
+
+    def test_refresh_skips_the_cache(self):
+        self.run_cli("--simulations", "0", "--skip-positions", "--refresh")
+        self.assertIsNone(self.client.options["cache"])
 
     def test_report_without_play_by_play(self):
         with mock.patch("fantasy_report.nfl.season_injuries", lambda *a: None):
@@ -126,7 +134,7 @@ class ReportTest(unittest.TestCase):
             self.run_cli()
 
     def test_espn_errors_exit_with_a_message(self):
-        def broken(config):
+        def broken(config, **kwargs):
             raise EspnError("ESPN returned HTTP 401.")
         with mock.patch("fantasy_report.__main__.EspnClient", broken):
             with self.assertRaisesRegex(SystemExit, "Error: ESPN returned HTTP 401"):

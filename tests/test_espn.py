@@ -1,20 +1,32 @@
+import io
 import json
 import tempfile
 import unittest
 import urllib.error
+from pathlib import Path
 from unittest import mock
 
-from fantasy_report.espn import (EspnClient, EspnError, Season, _player, _team_name, parse_lineups,
-                                 parse_season, parse_starters, to_starters)
-from tests.fixtures import LEAGUE, SEASON, config, fake_urlopen, player
+from fantasy_report.espn import (
+    EspnClient,
+    EspnError,
+    Season,
+    _player,
+    parse_lineups,
+    parse_season,
+    parse_starters,
+    team_name,
+    to_starters,
+)
+from tests.fixtures import LEAGUE, LEAGUE_ID, SEASON, FakeResponse, config, fake_urlopen, player
 
 
 class ClientTest(unittest.TestCase):
     def setUp(self):
+        self.waits = []
         self.tmp = tempfile.mkdtemp()
         cfg = config(self.tmp, nicknames={"user2": "Nick"})
         cfg.cookie_file.write_text('espn_s2:"s2"\nSWID:"{sw}"', encoding="utf-8")
-        self.client = EspnClient(cfg)
+        self.client = EspnClient(cfg, sleep=self.waits.append)
 
     def patch(self, routes):
         opener = fake_urlopen(routes)
@@ -83,10 +95,35 @@ class ClientTest(unittest.TestCase):
         with self.assertRaisesRegex(EspnError, r"HTTP 500\.$"):
             self.client.season()
 
-    def test_network_errors(self):
-        self.patch({})
+    def test_network_errors_are_retried_then_reported(self):
+        opener = self.patch({})
         with self.assertRaisesRegex(EspnError, "Could not reach ESPN"):
             self.client.season()
+        self.assertEqual(len(opener.seen), 3)
+        self.assertEqual(self.waits, [1.0, 3.0])
+
+    def test_busy_server_and_timeouts_are_retried(self):
+        answers = [urllib.error.HTTPError("u", 503, "Busy", {}, io.BytesIO()), TimeoutError("slow")]
+
+        def flaky(req, timeout=None):
+            if answers:
+                raise answers.pop(0)
+            return FakeResponse(LEAGUE)
+        with mock.patch("urllib.request.urlopen", flaky):
+            self.assertEqual(self.client.season().league_name, "Example League")
+        self.assertEqual(self.waits, [1.0, 3.0])
+
+    def test_finished_periods_are_cached(self):
+        cached = EspnClient(config(self.tmp), cache=Path(self.tmp) / "cache")
+        self.patch({"view=mBoxscore": LEAGUE})
+        first = cached.lineups(1, 1, final=True)
+        self.assertTrue((Path(self.tmp) / "cache" / f"{LEAGUE_ID}-{SEASON}" / "lineups-w1-p1.json").exists())
+        self.patch({})  # ESPN unreachable: the cache answers
+        self.assertEqual(cached.lineups(1, 1, final=True), first)
+        with self.assertRaises(EspnError):
+            EspnClient(config(self.tmp), cache=Path(self.tmp) / "cache", sleep=lambda s: None).lineups(2, 2, final=True)
+        with self.assertRaises(EspnError):  # not final: never read from the cache
+            EspnClient(config(self.tmp), cache=Path(self.tmp) / "cache", sleep=lambda s: None).lineups(1, 1)
 
 
 class ParseTest(unittest.TestCase):
@@ -121,10 +158,10 @@ class ParseTest(unittest.TestCase):
         self.assertEqual((season.games[0].away_id, season.games[0].away_points), (None, 0.0))
         self.assertEqual(season.completed_weeks(), [1])  # week 2 is past the regular season
 
-    def test_team_names(self):
-        self.assertEqual(_team_name({"id": 1, "name": "Given"}), "Given")
-        self.assertEqual(_team_name({"id": 1, "location": "Big", "nickname": "Cats"}), "Big Cats")
-        self.assertEqual(_team_name({"id": 3}), "Team 3")
+    def testteam_names(self):
+        self.assertEqual(team_name({"id": 1, "name": "Given"}), "Given")
+        self.assertEqual(team_name({"id": 1, "location": "Big", "nickname": "Cats"}), "Big Cats")
+        self.assertEqual(team_name({"id": 3}), "Team 3")
 
     def test_label_falls_back_to_display_name(self):
         season = parse_season({"members": [{"id": "a", "displayName": "only_display"}],

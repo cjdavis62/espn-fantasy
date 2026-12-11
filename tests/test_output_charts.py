@@ -8,7 +8,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-from fantasy_report import charts, output
+from fantasy_report import charts, output, text
 from fantasy_report.espn import Player, RosterSpot, Team
 from fantasy_report.lineups import InjuryCost, InjuryLoss, LineupCalls, StarterInjury, WeekCall
 from fantasy_report.schedules import ExampleSeason, ExampleWeek, ScheduleOdds, StandingsFit
@@ -43,23 +43,22 @@ def spot(pid, name, pos, slot, points):
 
 class FormattingTest(unittest.TestCase):
     def test_ordinals(self):
-        self.assertEqual([output._ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 111)],
+        self.assertEqual([text.ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 111)],
                          ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "111th"])
-        self.assertEqual(charts._ordinal(22), "22nd")
 
     def test_verdicts(self):
         verdicts = [StandingsFit(0, 0, p, 1, 0.5).verdict for p in (0.001, 0.03, 0.1, 0.5)]
         self.assertEqual(verdicts, ["very unusual", "unusual", "a bit unusual", "typical"])
 
     def test_example_season_text(self):
-        self.assertIn("never came up in the random schedules", output.example_headline(EXAMPLE, LABELS))
+        self.assertIn("never came up in the random schedules", text.example_headline(EXAMPLE, LABELS))
         rare = ExampleSeason(**{**EXAMPLE.__dict__, "share": 0.004})
         common = ExampleSeason(**{**EXAMPLE.__dict__, "share": 0.25, "runner_up_record": "1-2"})
-        self.assertIn("0.40% of random schedules", output.example_headline(rare, LABELS))
-        self.assertIn("25% of random schedules", output.example_headline(common, LABELS))
-        self.assertIn("(same record; first place goes on total points)", output.example_runner_up(EXAMPLE, LABELS))
-        self.assertNotIn("same record", output.example_runner_up(common, LABELS))
-        self.assertIn("Wk2 bye", output.example_games(EXAMPLE, LABELS))
+        self.assertIn("0.40% of random schedules", text.example_headline(rare, LABELS))
+        self.assertIn("25% of random schedules", text.example_headline(common, LABELS))
+        self.assertIn("(same record; first place goes on total points)", text.example_runner_up(EXAMPLE, LABELS))
+        self.assertNotIn("same record", text.example_runner_up(common, LABELS))
+        self.assertIn("Wk2 bye", text.example_games(EXAMPLE, LABELS))
         lines = output.example_lines(EXAMPLE, LABELS)
         self.assertIn("  Week  2  bye (70.0 pts)", lines)
         self.assertTrue(any("Week  1  W  Casey" in line for line in lines))

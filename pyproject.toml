@@ -45,3 +45,16 @@ exclude_also = [
     'if __name__ == "__main__":',
     "if not __package__:",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["out", "private"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# These make the package importable when run as a file, before importing it.
+"fantasy_report/__main__.py" = ["E402"]
+"fantasy_report/app.py" = ["E402"]

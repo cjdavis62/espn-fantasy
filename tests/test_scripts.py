@@ -23,8 +23,7 @@ class ScriptTest(unittest.TestCase):
         (self.tmp / "league.toml").write_text(
             f'league_id = {LEAGUE_ID}\nseason = {SEASON}\nmanager = "Blake Example"\n', encoding="utf-8")
         (self.tmp / "ids.txt").write_text('espn_s2:"s2"\nSWID:"{sw}"', encoding="utf-8")
-        for module in (fetch_league, fetch_weekly, fetch_overview):
-            self.patch(module, "HERE", self.tmp)
+        self.patch(fetch_league, "HERE", self.tmp)
         self.patch(digest, "OUT", self.tmp / "out")
         self.opener = fake_urlopen({"view=kona_player_info": LEAGUE, "view=mSettings": LEAGUE})
         patcher = mock.patch("urllib.request.urlopen", self.opener)
@@ -64,23 +63,26 @@ class FetchLeagueTest(ScriptTest):
             fetch_league.print_standings({"teams": [{"id": 7}]}, fetch_league.load_settings(self.tmp / "league.toml"))
         self.assertIn("Team 7", out.getvalue())
 
-    def test_missing_settings_or_cookies_exit_with_a_message(self):
+    def test_missing_settings_or_bad_cookie_file_exit_with_a_message(self):
         with self.assertRaisesRegex(SystemExit, "league_id"):
             fetch_league.load_settings(self.tmp / "missing.toml")
         config = fetch_league.load_settings(self.tmp / "league.toml")
         (self.tmp / "ids.txt").write_text('espn_s2:"only one"', encoding="utf-8")
         with self.assertRaisesRegex(SystemExit, "must contain both"):
-            fetch_league.load_cookie_header(config)
+            fetch_league.client(config)
+
+    def test_public_league_needs_no_cookies(self):
         (self.tmp / "ids.txt").unlink()
-        with self.assertRaisesRegex(SystemExit, "No login cookies"):
-            fetch_league.load_cookie_header(config)
+        self.run_main(fetch_league)
+        self.assertIsNone(self.opener.seen[0].get_header("Cookie"))
 
     def test_expired_cookies(self):
         error = urllib.error.HTTPError("u", 401, "Unauthorized", {}, io.BytesIO())
         self.addCleanup(error.close)
+        espn = fetch_league.client(fetch_league.load_settings(self.tmp / "league.toml"))
         with mock.patch("urllib.request.urlopen", fake_urlopen({"": error})):
-            with self.assertRaisesRegex(SystemExit, "HTTP 401.*expired"):
-                fetch_league.fetch("https://example.test", "c")
+            with self.assertRaisesRegex(SystemExit, "Error: ESPN returned HTTP 401.*expired"):
+                fetch_league.get(espn, "view=mTeam")
 
 
 class FetchWeeklyTest(ScriptTest):
@@ -111,10 +113,8 @@ class FetchWeeklyTest(ScriptTest):
             self.run_main(fetch_weekly)
 
     def test_helpers(self):
-        self.assertEqual(fetch_weekly.team_name({"name": "Given"}), "Given")
-        self.assertEqual(fetch_weekly.team_name({"id": 4}), "Team 4")
         self.assertIsNone(fetch_weekly.find_matchup(LEAGUE, 99, 1))
-        self.assertEqual(fetch_weekly.percent_owned({}, {}), 0.0)
+        self.assertIsNone(fetch_weekly.points({"stats": []}, 1, 0))
         self.assertEqual(fetch_weekly.member_names({"displayName": "X"}), {"x"})
 
 
@@ -136,7 +136,7 @@ class DigestTest(ScriptTest):
         self.assertIn("LEAGUE SETTINGS", text)
         self.assertIn("Name: Example League", text)
         self.assertIn("FREE AGENTS", text)
-        self.assertIn("Saved digest to", printed)
+        self.assertIn("Saved to", printed)
 
     def test_missing_overview(self):
         with self.assertRaisesRegex(SystemExit, "Run fetch_overview.py first"):

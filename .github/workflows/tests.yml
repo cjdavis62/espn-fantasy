@@ -10,6 +10,28 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      # This repository uses SHA-256 object IDs, which actions/checkout can't fetch yet.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" .
+          git fetch --depth 1 origin "${{ github.ref }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Ruff
+        run: pipx run ruff check --output-format github .
+      - name: The control page's JavaScript parses
+        run: |
+          python -c "import re,pathlib; s=pathlib.Path('fantasy_report/web/index.html').read_text(encoding='utf-8'); pathlib.Path('page.js').write_text(re.search(r'<script>(.*)</script>', s, re.S).group(1), encoding='utf-8')"
+          node --check page.js
+
   test:
     name: Python ${{ matrix.python }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
