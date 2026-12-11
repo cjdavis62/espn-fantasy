@@ -28,13 +28,13 @@ fantasy-report = "fantasy_report.__main__:main"
 Repository = "https://github.com/cjdavis62/espn-fantasy"
 
 [tool.setuptools]
-packages = ["fantasy_report"]
+packages = ["fantasy_report", "fantasy_report.output"]
 
 [tool.setuptools.dynamic]
 version = {attr = "fantasy_report.__version__"}
 
 [tool.setuptools.package-data]
-fantasy_report = ["web/*.html"]
+fantasy_report = ["web/*.html", "web/*.css", "web/*.js"]
 
 [tool.coverage.run]
 source = ["."]

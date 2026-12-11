@@ -260,13 +260,15 @@ read the same `league.toml` and `ids.txt`.
 | `fantasy_report/outlook.py` | playoff outlook, if-win / if-lose odds and the rooting guide |
 | `fantasy_report/storylines.py` | power rankings, records, close games, player of the week, hot and cold players |
 | `fantasy_report/myteam.py` | your week: finding your team, start/sit, the matchup and win probability |
+| `fantasy_report/backtest.py` | re-predicts finished weeks to check the win probabilities |
+| `fantasy_report/setup.py` | first-time setup: checks the league and cookies with ESPN, then saves them |
 | `fantasy_report/lineups.py` | lineup calls (points left on the bench) and starters hurt in game |
 | `fantasy_report/nfl.py` | in-game injuries from ESPN's NFL play-by-play |
 | `fantasy_report/suggestions.py` | waiver suggestions and the best-lineup builder |
 | `fantasy_report/trades.py` | suggested trades |
 | `fantasy_report/charts.py` | the report images |
-| `fantasy_report/output.py` | CSV, JSON and text files |
-| `fantasy_report/app.py` + `web/index.html` | the control page (standard library only) |
+| `fantasy_report/output/` | CSV, JSON and text files, one module per topic (weekly, outlook, storylines, suggestions, myteam, backtest) |
+| `fantasy_report/app.py` + `web/` (`index.html`, `style.css`, `app.js`) | the control page (standard library only) |
 | `fantasy_report/report.py` | builds the weekly report (no files), then writes its folder and `analysis.json` |
 | `fantasy_report/text.py` | wording shared by text and charts, and the line every task ends with |
 | `fantasy_report/__main__.py` | command-line entry point |

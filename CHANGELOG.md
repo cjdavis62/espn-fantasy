@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Setup screen**: without a league in `league.toml`, the control page asks for the league (ID or
+  ESPN address), your name and, for private leagues, the two cookies, checks them with ESPN, and
+  saves them (cookies to the password store when available).
+- `python -m fantasy_report backtest`: how well the win probabilities predicted this season.
+- `season` in `league.toml` is optional: ESPN's current season is used.
+
+### Changed
+- The playoff outlook pulls team averages 85% toward the league average (was 30%). A backtest
+  showed the old odds were overconfident and did worse than calling every game 50/50.
+- Reports go to `out/<season>/`, so a new season can't overwrite the last one.
+- A week is saved locally only once it's two weeks old, so ESPN's stat corrections are picked up.
+- No trade ideas after the league's trade deadline (when it has one).
+- `output.py` is now the `output/` package, and the page is split into `index.html`, `style.css`
+  and `app.js`. Trade cards stack on screens under 640 pixels.
+
 ## 1.1.0 (2026-12-10)
 
 ### New

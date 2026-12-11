@@ -32,9 +32,7 @@ jobs:
           python -m pip install mypy "matplotlib>=3.8"
           mypy
       - name: The control page's JavaScript parses
-        run: |
-          python -c "import re,pathlib; s=pathlib.Path('fantasy_report/web/index.html').read_text(encoding='utf-8'); pathlib.Path('page.js').write_text(re.search(r'<script>(.*)</script>', s, re.S).group(1), encoding='utf-8')"
-          node --check page.js
+        run: node --check fantasy_report/web/app.js
 
   test:
     name: Python ${{ matrix.python }} on ${{ matrix.os }}

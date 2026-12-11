@@ -34,6 +34,8 @@ from fantasy_report.text import RESULT_MARKER
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 PAGE = Path(__file__).resolve().parent / "web" / "index.html"
+# The page's other files, the only ones served from the web folder.
+STATIC = {"style.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8"}
 LEAGUE_CACHE_SECONDS = 300
 
 
@@ -247,6 +249,11 @@ class Handler(BaseHTTPRequestHandler):
         path = url.path
         if path in ("/", "/index.html"):
             return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        if path.startswith("/static/"):
+            name = path[len("/static/"):]
+            if name not in STATIC:
+                return self._error(HTTPStatus.NOT_FOUND, "Not found.")
+            return self._send(200, (PAGE.parent / name).read_bytes(), STATIC[name])
         if path == "/api/config":
             c = self.app.config
             if c is None:

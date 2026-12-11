@@ -164,6 +164,16 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(resp.getheader("X-Content-Type-Options"), "nosniff")
         self.assertEqual(resp.getheader("Cache-Control"), "no-store")
 
+    def test_page_files(self):
+        resp, data = self.request("GET", "/static/app.js")
+        self.assertEqual((resp.status, resp.getheader("Content-Type")), (200, "text/javascript; charset=utf-8"))
+        self.assertIn(b"function route()", data)
+        resp, data = self.request("GET", "/static/style.css")
+        self.assertEqual(resp.getheader("Content-Type"), "text/css; charset=utf-8")
+        self.assertIn(b"/static/app.js", self.request("GET", "/")[1])
+        for path in ("/static/index.html", "/static/../app.py", "/static/"):
+            self.assertEqual(self.request("GET", path)[0].status, 404)
+
     def test_other_hosts_are_refused(self):
         resp, _ = self.request("GET", "/", headers={"Host": "evil.example"})
         self.assertEqual(resp.status, 403)
