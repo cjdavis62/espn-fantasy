@@ -85,7 +85,8 @@ def read_rosters(client: EspnClient, season: Season, weeks: list[int],
         progress(f"Reading lineups for week {week}...")
         weekly[week] = {}
         for period in season.scoring_periods.get(week, [week]):
-            final = period < season.current_period  # finished and not the current period: safe to cache
+            # Saved only once it's two periods old: ESPN corrects stats for several days after a game.
+            final = period < season.current_period - 1
             for team_id, spots in client.lineups(week, period, final=final).items():
                 weekly[week].setdefault(team_id, []).append(spots)
     return weekly

@@ -92,6 +92,7 @@ class ReportTest(unittest.TestCase):
         self.assertIn("free agent", lineups["Drew"]["hurt_starters"])
         # Finished weeks before the current period are cached, unless --refresh.
         self.assertIn(("lineups", 1, 1, True), self.client.calls)
+        self.assertIn(("lineups", 3, 3, False), self.client.calls)  # last week: stats may still be corrected
         self.assertEqual(self.client.options["cache"], self.tmp.resolve() / "out" / ".cache" / "espn")
         # Only weeks with a hurt starter and no bench replacement ask ESPN for free agents.
         self.assertIn(("top_scorers", 1, "QB"), self.client.calls)

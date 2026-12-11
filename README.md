@@ -226,8 +226,9 @@ The weekly report goes to `out/report-week<N>/`:
 Each image covers one topic, so it can be shared on its own.
 
 Finished weeks are saved in `out/.cache/espn/`, so later reports read only the
-new week from ESPN. ESPN sometimes corrects stats a few days after a game; run
-with `--refresh` to read every week again.
+newest weeks from ESPN. A week is saved only once it's two weeks old, because
+ESPN corrects stats for several days after a game. To read every week again
+anyway, run with `--refresh`.
 
 Suggestions go to `out/suggestions-week<N>/` (`suggestions.json`, `.csv`,
 `summary.txt`), where N is the upcoming NFL week. The trades are in
